@@ -10,10 +10,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
+from app.auth.passwords import hash_password
+from app.auth.rate_limit import login_rate_limiter
 from app.clock import get_clock
 from app.config import get_settings, normalize_database_url
 from app.db import get_db
 from app.main import app
+from app.models import User, UserRole
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -59,15 +62,44 @@ def db_engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def db_session(db_engine: Engine) -> Iterator[Session]:
+    login_rate_limiter.clear_all()
     conn = db_engine.connect()
     outer_tx = conn.begin()
-    session = Session(bind=conn, join_transaction_mode="create_savepoint")
+    session = Session(
+        bind=conn,
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
     try:
         yield session
     finally:
+        login_rate_limiter.clear_all()
         session.close()
         outer_tx.rollback()
         conn.close()
+
+
+def create_test_user(
+    db: Session,
+    *,
+    email: str,
+    name: str,
+    role: UserRole,
+    now: datetime,
+    password: str = "pass1234",
+) -> User:
+    tx = db.begin_nested() if db.in_transaction() else db.begin()
+    with tx:
+        user = User(
+            email=email,
+            name=name,
+            password_hash=hash_password(password),
+            role=role,
+            created_at=now,
+        )
+        db.add(user)
+        db.flush()
+        return user
 
 
 @pytest.fixture
@@ -78,7 +110,12 @@ def fixed_clock() -> FixedClock:
 @pytest.fixture
 def client(db_session: Session, fixed_clock: FixedClock) -> Iterator[TestClient]:
     def override_db() -> Iterator[Session]:
-        yield db_session
+        if db_session.in_transaction():
+            with db_session.begin_nested():
+                yield db_session
+        else:
+            with db_session.begin():
+                yield db_session
 
     def override_clock() -> FixedClock:
         return fixed_clock

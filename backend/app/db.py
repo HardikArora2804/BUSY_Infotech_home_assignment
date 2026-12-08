@@ -19,5 +19,13 @@ def get_engine() -> Engine:
 
 
 def get_db() -> Iterator[Session]:
-    with Session(bind=get_engine(), autocommit=False, autoflush=False) as session:
+    with (
+        Session(
+            bind=get_engine(),
+            autocommit=False,
+            autoflush=False,
+            expire_on_commit=False,
+        ) as session,
+        session.begin(),
+    ):
         yield session
