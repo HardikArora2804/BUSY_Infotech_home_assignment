@@ -1,16 +1,21 @@
 # Submission
 
 - **GitHub repository:** `<pending: public URL under HardikArora2804>`
-- **Live application URL:** `<pending: Render URL in Block 1.5>`
+- **Live application URL:** `<pending: Render URL once deployed>`
 
 ## Demo Credentials
-*(To be added when `seed.py` runs in Block 1.5 / 3.6)*
+
+| Role | Name | Email | Password |
+|---|---|---|---|
+| Librarian | Kiran Deshmukh | `kiran.deshmukh@example.com` | `shelf-check-84` |
+| Member | Sneha Pillai | `sneha.pillai@example.com` | `studio-loan-29` |
 
 ## Hosting & Cold-Start Note
-*(To be completed in Block 1.5: Render free tier sleeps after ~15 min idle and takes ~1 minute to wake.)*
+- Hosted as a single Render Docker web service serving both `/api/*` and the built React SPA on the same origin, backed by Neon PostgreSQL 16.
+- **Cold-start note:** Render's free tier spins down after ~15 minutes of inactivity and can take ~1 minute to wake on the first request; Neon wakes from scale-to-zero in a few hundred milliseconds.
 
 ## Goal Checklist (1–10)
-- [ ] 1. Accounts and roles
+- [x] 1. Accounts and roles
 - [ ] 2. Catalogue items
 - [ ] 3. Loans
 - [ ] 4. Loan lifecycle with rules
