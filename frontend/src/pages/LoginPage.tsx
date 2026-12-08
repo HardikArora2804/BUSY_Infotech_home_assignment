@@ -12,9 +12,10 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const state = location.state as { from?: string; signedOut?: boolean } | null;
+  const from = state?.from ?? "/";
 
-  if (me.data) {
+  if (me.data && !state?.signedOut) {
     return <Navigate to={from} replace />;
   }
 

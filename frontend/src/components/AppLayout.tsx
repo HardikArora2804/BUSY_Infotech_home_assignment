@@ -11,9 +11,8 @@ export function AppLayout() {
   const isLibrarian = user?.role === "librarian";
 
   const handleLogout = () => {
-    logout.mutate(undefined, {
-      onSuccess: () => navigate("/login", { replace: true }),
-    });
+    navigate("/login", { replace: true, state: { signedOut: true } });
+    logout.mutate();
   };
 
   return (
