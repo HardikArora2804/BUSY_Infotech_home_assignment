@@ -1,7 +1,7 @@
 # Submission
 
-- **GitHub repository:** `<pending: public URL under HardikArora2804>`
-- **Live application URL:** `<pending: Render URL once deployed>`
+- **GitHub repository:** `https://github.com/HardikArora2804/BUSY_Infotech_home_assignment`
+- **Live application URL:** `https://busy-infotech-asset-lending.onrender.com`
 
 ## Demo Credentials
 
@@ -11,8 +11,8 @@
 | Member | Sneha Pillai | `sneha.pillai@example.com` | `studio-loan-29` |
 
 ## Hosting & Cold-Start Note
-- Hosted as a single Render Docker web service serving both `/api/*` and the built React SPA on the same origin, backed by Neon PostgreSQL 16.
-- **Cold-start note:** Render's free tier spins down after ~15 minutes of inactivity and can take ~1 minute to wake on the first request; Neon wakes from scale-to-zero in a few hundred milliseconds.
+- Hosted as a single Render Docker web service (Singapore) serving both `/api/*` and the built React SPA on the same origin, backed by Neon PostgreSQL 16 (Singapore `ap-southeast-1`).
+- **Cold-start note:** Render's free tier spins down after ~15 minutes of inactivity and took ~56 seconds to wake on cold start during verification; Neon wakes from scale-to-zero in a few hundred milliseconds.
 
 ## Goal Checklist (1–10)
 - [x] 1. Accounts and roles

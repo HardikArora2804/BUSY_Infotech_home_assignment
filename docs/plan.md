@@ -9,12 +9,12 @@ Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so
 ## Session Estimates vs Actuals
 | Block | Scope | Estimate | Actual | Notes |
 |---|---|---|---|---|
-| 1.1 | Repo, ignore files, initial docs & review trail | 25 min | — | 2 commits (`day1-start`) |
-| 1.2 | Backend skeleton, local Postgres, test harness, CI | 43 min | — | 2 commits |
-| 1.3 | Frontend skeleton, OpenAPI codegen, CI typecheck | 29 min | — | 1 commit |
-| 1.4 | Auth, hashed sessions, CSRF, role checks & UI | 66 min | — | 2 commits |
-| 1.5 | Dockerfile, SPA fallback, seed v1, Render + Neon deploy | 36 min | — | 1 commit |
-| 1.6 | Day 1 docs + adversarial review loop | 19 min | — | 1 commit (+ buffer) |
+| 1.1 | Repo, ignore files, initial docs & review trail | 25 min | 25 min | 2 commits (`day1-start`, `0a8267d`, `8e3a9be`) |
+| 1.2 | Backend skeleton, local Postgres, test harness, CI | 43 min | 48 min | 2 commits (`71e8961`, `4310862`); fixed `alembic.ini` `qualname` |
+| 1.3 | Frontend skeleton, OpenAPI codegen, CI typecheck | 29 min | 47 min | 1 commit (`c8a12e4`); first `npm install` + build verification |
+| 1.4 | Auth, hashed sessions, CSRF, role checks & UI | 66 min | 66 min | 2 commits (`9fb3086`, `3311a24`); fixed `get_db()` unit-of-work autobegin |
+| 1.5 | Dockerfile, SPA fallback, seed v1, Render + Neon deploy | 36 min | 36 min (+deploy) | 1 commit (`e46759d`); fixed Jio DNS for Neon + verified live URL |
+| 1.6 | Day 1 docs + adversarial review loop | 19 min | ~35 min | Sign-out redirect fix (`e7cf964`) + Day 1 docs/review |
 | 2.1 | Items, custodians, availability, search | 46 min | — | 2 commits |
 | 2.2 | Loan state machine, DB constraints, services, tests, UI | 172 min | — | 5 commits |
 | 2.3 | Day 2 docs + review loop + buffer | 21 min | — | 1 commit |
