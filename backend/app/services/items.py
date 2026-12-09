@@ -1,22 +1,41 @@
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import ColumnElement, case, delete, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
+from app.domain.loan_rules import LoanStatus, compute_effective_status
 from app.errors import DomainError
-from app.models import AvailabilityStatus, Item, ItemCustodian, User, UserRole
-from app.schemas.items import CustodianOut, ItemListOut, ItemSummaryOut
+from app.models import AvailabilityStatus, Item, ItemCustodian, Loan, User, UserRole
+from app.schemas.items import (
+    CustodianOut,
+    ItemDetailOut,
+    ItemListOut,
+    ItemLoanOut,
+    ItemSummaryOut,
+)
 from app.services.sql_utils import escape_like
 
+OPEN_LOAN_STATUSES = (LoanStatus.REQUESTED.value, LoanStatus.ISSUED.value)
 
-def availability_expr() -> ColumnElement[str]:
-    """Compute item availability from missing_since (open loans added in Block 2.2)."""
+
+def availability_expr(open_loan: type[Loan], today: date) -> ColumnElement[str]:
+    """Compute item availability from missing_since and the joined open loan."""
     return case(
         (Item.missing_since.is_not(None), AvailabilityStatus.MISSING.value),
+        (open_loan.status == LoanStatus.REQUESTED.value, AvailabilityStatus.REQUESTED.value),
+        (
+            and_(open_loan.status == LoanStatus.ISSUED.value, open_loan.due_date < today),
+            AvailabilityStatus.OVERDUE.value,
+        ),
+        (open_loan.status == LoanStatus.ISSUED.value, AvailabilityStatus.OUT.value),
         else_=AvailabilityStatus.AVAILABLE.value,
     )
+
+
+def _open_loan_join(open_loan: type[Loan]) -> ColumnElement[bool]:
+    return and_(open_loan.item_id == Item.id, open_loan.status.in_(OPEN_LOAN_STATUSES))
 
 
 def _load_custodians_map(db: Session, item_ids: list[int]) -> dict[int, list[CustodianOut]]:
@@ -74,6 +93,7 @@ def _raise_if_duplicate_code(exc: IntegrityError, code: str) -> None:
 def list_items(
     db: Session,
     actor: User,
+    today: date,
     *,
     q: str | None = None,
     category: str | None = None,
@@ -83,7 +103,8 @@ def list_items(
     page: int = 1,
     page_size: int = 25,
 ) -> ItemListOut:
-    avail_col = availability_expr()
+    open_loan = aliased(Loan)
+    avail_col = availability_expr(open_loan, today)
     filters: list[ColumnElement[bool]] = []
 
     if actor.role != UserRole.LIBRARIAN or not include_archived:
@@ -107,9 +128,18 @@ def list_items(
     if availability is not None:
         filters.append(avail_col == availability.value)
 
-    total = db.scalar(select(func.count()).select_from(Item).where(*filters)) or 0
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Item)
+            .outerjoin(open_loan, _open_loan_join(open_loan))
+            .where(*filters)
+        )
+        or 0
+    )
     rows = db.execute(
         select(Item, avail_col.label("availability"))
+        .outerjoin(open_loan, _open_loan_join(open_loan))
         .where(*filters)
         .order_by(Item.title.asc(), Item.id.asc())
         .offset((page - 1) * page_size)
@@ -128,16 +158,50 @@ def list_items(
     )
 
 
-def get_item(db: Session, actor: User, item_id: int) -> ItemSummaryOut:
-    avail_col = availability_expr().label("availability")
-    row = db.execute(select(Item, avail_col).where(Item.id == item_id)).first()
+def get_item(db: Session, actor: User, today: date, item_id: int) -> ItemDetailOut:
+    open_loan = aliased(Loan)
+    avail_col = availability_expr(open_loan, today).label("availability")
+    row = db.execute(
+        select(Item, avail_col)
+        .outerjoin(open_loan, _open_loan_join(open_loan))
+        .where(Item.id == item_id)
+    ).first()
     if row is None:
         raise DomainError("ITEM_NOT_FOUND", "Item not found.", http_status=404)
     item, avail = row
     if item.archived_at is not None and actor.role != UserRole.LIBRARIAN:
         raise DomainError("ITEM_NOT_FOUND", "Item not found.", http_status=404)
+
     custodians_map = _load_custodians_map(db, [item.id])
-    return _to_item_out(item, avail, custodians_map.get(item.id, []))
+
+    loan_stmt = (
+        select(Loan, User)
+        .join(User, User.id == Loan.borrower_id)
+        .where(Loan.item_id == item.id)
+        .order_by(Loan.requested_at.desc(), Loan.id.desc())
+    )
+    if actor.role != UserRole.LIBRARIAN:
+        loan_stmt = loan_stmt.where(Loan.borrower_id == actor.id)
+
+    loan_rows = db.execute(loan_stmt).all()
+    loans = [
+        ItemLoanOut(
+            id=loan.id,
+            borrower=CustodianOut.model_validate(borrower),
+            status=LoanStatus(loan.status),
+            effective_status=compute_effective_status(
+                LoanStatus(loan.status), loan.due_date, today
+            ),
+            requested_at=loan.requested_at,
+            issued_at=loan.issued_at,
+            due_date=loan.due_date,
+            closed_at=loan.closed_at,
+        )
+        for loan, borrower in loan_rows
+    ]
+
+    summary = _to_item_out(item, avail, custodians_map.get(item.id, []))
+    return ItemDetailOut(**summary.model_dump(), loans=loans)
 
 
 def create_item(
@@ -170,13 +234,13 @@ def update_item(
     db: Session,
     actor: User,
     now: datetime,
+    today: date,
     item_id: int,
     *,
     code: str | None = None,
     title: str | None = None,
     category: str | None = None,
-) -> ItemSummaryOut:
-    _ = actor
+) -> ItemDetailOut:
     item = _get_item_for_librarian(db, item_id)
     if code is not None:
         item.code = code
@@ -192,10 +256,16 @@ def update_item(
     except IntegrityError as exc:
         _raise_if_duplicate_code(exc, item.code)
 
-    return get_item(db, actor, item.id)
+    return get_item(db, actor, today, item.id)
 
 
-def archive_item(db: Session, actor: User, now: datetime, item_id: int) -> ItemSummaryOut:
+def archive_item(
+    db: Session,
+    actor: User,
+    now: datetime,
+    today: date,
+    item_id: int,
+) -> ItemDetailOut:
     item = _get_item_for_librarian(db, item_id)
     if item.archived_at is not None:
         raise DomainError(
@@ -203,13 +273,28 @@ def archive_item(db: Session, actor: User, now: datetime, item_id: int) -> ItemS
             f"Item {item.code} is already archived.",
             http_status=409,
         )
+    has_open = db.scalar(
+        select(Loan.id).where(Loan.item_id == item.id, Loan.status.in_(OPEN_LOAN_STATUSES))
+    )
+    if has_open is not None:
+        raise DomainError(
+            "ITEM_HAS_OPEN_LOAN",
+            f"Cannot archive item {item.code} while it has an open loan.",
+            http_status=409,
+        )
     item.archived_at = now
     item.updated_at = now
     db.flush()
-    return get_item(db, actor, item.id)
+    return get_item(db, actor, today, item.id)
 
 
-def restore_item(db: Session, actor: User, now: datetime, item_id: int) -> ItemSummaryOut:
+def restore_item(
+    db: Session,
+    actor: User,
+    now: datetime,
+    today: date,
+    item_id: int,
+) -> ItemDetailOut:
     item = _get_item_for_librarian(db, item_id)
     if item.archived_at is None:
         raise DomainError(
@@ -220,16 +305,17 @@ def restore_item(db: Session, actor: User, now: datetime, item_id: int) -> ItemS
     item.archived_at = None
     item.updated_at = now
     db.flush()
-    return get_item(db, actor, item.id)
+    return get_item(db, actor, today, item.id)
 
 
 def set_item_custodians(
     db: Session,
     actor: User,
     now: datetime,
+    today: date,
     item_id: int,
     librarian_ids: list[int],
-) -> ItemSummaryOut:
+) -> ItemDetailOut:
     item = _get_item_for_librarian(db, item_id)
     unique_ids = list(dict.fromkeys(librarian_ids))
     if unique_ids:
@@ -246,4 +332,4 @@ def set_item_custodians(
         db.add(ItemCustodian(item_id=item.id, librarian_id=uid, assigned_at=now))
     item.updated_at = now
     db.flush()
-    return get_item(db, actor, item.id)
+    return get_item(db, actor, today, item.id)

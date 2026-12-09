@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.domain.loan_rules import EffectiveLoanStatus, LoanStatus
 from app.models import AvailabilityStatus
 
 
@@ -84,6 +85,21 @@ class ItemSummaryOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     custodians: list[CustodianOut]
+
+
+class ItemLoanOut(BaseModel):
+    id: int
+    borrower: CustodianOut
+    status: LoanStatus
+    effective_status: EffectiveLoanStatus
+    requested_at: datetime
+    issued_at: datetime | None
+    due_date: date | None
+    closed_at: datetime | None
+
+
+class ItemDetailOut(ItemSummaryOut):
+    loans: list[ItemLoanOut]
 
 
 class ItemListOut(BaseModel):

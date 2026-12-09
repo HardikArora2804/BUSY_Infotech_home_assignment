@@ -1,0 +1,153 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.auth.deps import current_user, require_librarian
+from app.clock import Clock, get_clock, today_local
+from app.config import get_settings
+from app.db import get_db
+from app.errors import DomainError
+from app.models import User, UserRole
+from app.schemas.loans import (
+    AddNoteRequest,
+    CreateLoanRequest,
+    IssueLoanRequest,
+    LoanActionNoteRequest,
+    LoanDetailOut,
+)
+from app.services import loans as loans_service
+
+router = APIRouter(tags=["loans"])
+
+
+@router.post("/api/loans", response_model=LoanDetailOut, status_code=201)
+def create_loan_route(
+    body: CreateLoanRequest,
+    actor: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    if actor.role == UserRole.LIBRARIAN:
+        if body.borrower_id is None or body.due_date is None:
+            raise DomainError(
+                "VALIDATION_ERROR",
+                "Librarians must specify borrower_id and due_date to create a loan directly.",
+                http_status=422,
+            )
+        return loans_service.create_direct_loan(
+            db,
+            actor,
+            now,
+            today,
+            item_id=body.item_id,
+            borrower_id=body.borrower_id,
+            due_date=body.due_date,
+            note=body.note,
+        )
+    return loans_service.request_loan(db, actor, now, today, item_id=body.item_id)
+
+
+@router.get("/api/loans/{loan_id}", response_model=LoanDetailOut)
+def get_loan_route(
+    loan_id: int,
+    actor: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    today = today_local(clock.now(), get_settings().tz)
+    return loans_service.get_loan_detail(db, actor, today, loan_id)
+
+
+@router.post("/api/loans/{loan_id}/issue", response_model=LoanDetailOut)
+def issue_loan_route(
+    loan_id: int,
+    body: IssueLoanRequest,
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.issue_loan(
+        db,
+        actor,
+        now,
+        today,
+        loan_id,
+        due_date=body.due_date,
+        note=body.note,
+    )
+
+
+@router.post("/api/loans/{loan_id}/return", response_model=LoanDetailOut)
+def return_loan_route(
+    loan_id: int,
+    body: LoanActionNoteRequest | None = None,
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.return_loan(
+        db,
+        actor,
+        now,
+        today,
+        loan_id,
+        note=body.note if body else None,
+    )
+
+
+@router.post("/api/loans/{loan_id}/lost", response_model=LoanDetailOut)
+def mark_lost_route(
+    loan_id: int,
+    body: LoanActionNoteRequest | None = None,
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.mark_loan_lost(
+        db,
+        actor,
+        now,
+        today,
+        loan_id,
+        note=body.note if body else None,
+    )
+
+
+@router.post("/api/loans/{loan_id}/cancel", response_model=LoanDetailOut)
+def cancel_loan_route(
+    loan_id: int,
+    body: LoanActionNoteRequest | None = None,
+    actor: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.cancel_loan(
+        db,
+        actor,
+        now,
+        today,
+        loan_id,
+        note=body.note if body else None,
+    )
+
+
+@router.post("/api/loans/{loan_id}/notes", response_model=LoanDetailOut)
+def add_note_route(
+    loan_id: int,
+    body: AddNoteRequest,
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanDetailOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.add_loan_note(db, actor, now, today, loan_id, text=body.text)

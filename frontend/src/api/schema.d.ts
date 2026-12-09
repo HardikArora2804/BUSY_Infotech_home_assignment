@@ -142,6 +142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Item Found Route */
+        post: operations["mark_item_found_route_api_items__item_id__found_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/restore": {
         parameters: {
             query?: never;
@@ -170,6 +187,125 @@ export interface paths {
         get: operations["librarian_check_api_librarian_check_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Loan Route */
+        post: operations["create_loan_route_api_loans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Loan Route */
+        get: operations["get_loan_route_api_loans__loan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Loan Route */
+        post: operations["cancel_loan_route_api_loans__loan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue Loan Route */
+        post: operations["issue_loan_route_api_loans__loan_id__issue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Lost Route */
+        post: operations["mark_lost_route_api_loans__loan_id__lost_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note Route */
+        post: operations["add_note_route_api_loans__loan_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/{loan_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return Loan Route */
+        post: operations["return_loan_route_api_loans__loan_id__return_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -214,11 +350,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddNoteRequest */
+        AddNoteRequest: {
+            /** Text */
+            text: string;
+        };
         /**
          * AvailabilityStatus
          * @enum {string}
          */
         AvailabilityStatus: "available" | "requested" | "out" | "overdue" | "missing";
+        /** CreateLoanRequest */
+        CreateLoanRequest: {
+            /** Borrower Id */
+            borrower_id?: number | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Item Id */
+            item_id: number;
+            /** Note */
+            note?: string | null;
+        };
         /** CustodianOut */
         CustodianOut: {
             /** Email */
@@ -228,10 +380,25 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * EffectiveLoanStatus
+         * @enum {string}
+         */
+        EffectiveLoanStatus: "requested" | "issued" | "overdue" | "returned" | "lost" | "cancelled";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IssueLoanRequest */
+        IssueLoanRequest: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Note */
+            note?: string | null;
         };
         /** ItemCreate */
         ItemCreate: {
@@ -241,6 +408,36 @@ export interface components {
             code: string;
             /** Title */
             title: string;
+        };
+        /** ItemDetailOut */
+        ItemDetailOut: {
+            /** Archived At */
+            archived_at: string | null;
+            availability: components["schemas"]["AvailabilityStatus"];
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custodians */
+            custodians: components["schemas"]["CustodianOut"][];
+            /** Id */
+            id: number;
+            /** Loans */
+            loans: components["schemas"]["ItemLoanOut"][];
+            /** Missing Since */
+            missing_since: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** ItemListOut */
         ItemListOut: {
@@ -252,6 +449,25 @@ export interface components {
             rows: components["schemas"]["ItemSummaryOut"][];
             /** Total */
             total: number;
+        };
+        /** ItemLoanOut */
+        ItemLoanOut: {
+            borrower: components["schemas"]["CustodianOut"];
+            /** Closed At */
+            closed_at: string | null;
+            /** Due Date */
+            due_date: string | null;
+            effective_status: components["schemas"]["EffectiveLoanStatus"];
+            /** Id */
+            id: number;
+            /** Issued At */
+            issued_at: string | null;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            status: components["schemas"]["LoanStatus"];
         };
         /** ItemSummaryOut */
         ItemSummaryOut: {
@@ -290,6 +506,91 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /**
+         * LoanAction
+         * @enum {string}
+         */
+        LoanAction: "issue" | "return" | "mark_lost" | "cancel";
+        /** LoanActionNoteRequest */
+        LoanActionNoteRequest: {
+            /** Note */
+            note?: string | null;
+        };
+        /** LoanBorrowerOut */
+        LoanBorrowerOut: {
+            /** Email */
+            email: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** LoanDetailOut */
+        LoanDetailOut: {
+            /** Allowed Actions */
+            allowed_actions: components["schemas"]["LoanAction"][];
+            borrower: components["schemas"]["LoanBorrowerOut"];
+            /** Closed At */
+            closed_at: string | null;
+            /** Due Date */
+            due_date: string | null;
+            effective_status: components["schemas"]["EffectiveLoanStatus"];
+            /** Events */
+            events: components["schemas"]["LoanEventOut"][];
+            /** Id */
+            id: number;
+            /** Issued At */
+            issued_at: string | null;
+            item: components["schemas"]["LoanItemRefOut"];
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            status: components["schemas"]["LoanStatus"];
+        };
+        /** LoanEventOut */
+        LoanEventOut: {
+            /** Actor Id */
+            actor_id: number;
+            /** Actor Name */
+            actor_name: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            type: components["schemas"]["LoanEventType"];
+        };
+        /**
+         * LoanEventType
+         * @enum {string}
+         */
+        LoanEventType: "requested" | "issued" | "returned" | "lost" | "cancelled" | "found" | "note";
+        /** LoanItemRefOut */
+        LoanItemRefOut: {
+            /** Archived At */
+            archived_at: string | null;
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Missing Since */
+            missing_since: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * LoanStatus
+         * @enum {string}
+         */
+        LoanStatus: "requested" | "issued" | "returned" | "lost" | "cancelled";
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -550,7 +851,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummaryOut"];
+                    "application/json": components["schemas"]["ItemDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -587,7 +888,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummaryOut"];
+                    "application/json": components["schemas"]["ItemDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -620,7 +921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummaryOut"];
+                    "application/json": components["schemas"]["ItemDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -657,7 +958,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummaryOut"];
+                    "application/json": components["schemas"]["ItemDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_item_found_route_api_items__item_id__found_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LoanActionNoteRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -690,7 +1028,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemSummaryOut"];
+                    "application/json": components["schemas"]["ItemDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -724,6 +1062,259 @@ export interface operations {
                     "application/json": {
                         [key: string]: string | number;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_loan_route_api_loans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLoanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_loan_route_api_loans__loan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_loan_route_api_loans__loan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LoanActionNoteRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_loan_route_api_loans__loan_id__issue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueLoanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_lost_route_api_loans__loan_id__lost_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LoanActionNoteRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_route_api_loans__loan_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_loan_route_api_loans__loan_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LoanActionNoteRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetailOut"];
                 };
             };
             /** @description Validation Error */
