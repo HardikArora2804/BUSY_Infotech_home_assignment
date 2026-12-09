@@ -8,6 +8,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.items import router as items_router
+from app.api.users import router as users_router
 from app.auth.csrf import require_csrf_header
 from app.config import get_settings
 from app.errors import register_error_handlers
@@ -49,6 +51,8 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(items_router)
+    app.include_router(users_router)
     mount_spa(app, static_dir or DEFAULT_STATIC_DIR)
     return app
 
