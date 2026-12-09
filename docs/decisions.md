@@ -15,4 +15,22 @@
 - **Later reversed because:** An adversarial design review showed SQL `now()` cannot be controlled by an injected Python test clock (breaking deterministic overdue/alert tests and realistic historical seeding), and UTC `timestamptz` due dates cause off-by-one overdue and weekly boundary bugs across timezones.
 - **Final v2 choice:** Inject a `Clock` (`now` in UTC, `today_local` in `APP_TIMEZONE`), bind `:now` and `:today` explicitly in queries, omit DB defaults on business timestamps, and store `due_date` as `date` (`overdue = status='issued' AND due_date < :today`).
 
-*(Decisions 4+ for lifecycle extensions—Cancelled, one open loan, Lost/Missing—and bulk/security choices will be added in Day 2–3.)*
+## 4. At Most One Open Loan per Item & `Requested → Cancelled`
+- **Brief quote:** *"While a catalogue item has any open loan against it — Requested or Issued, including one that has become overdue — the server refuses to issue that item on a different loan. Any other move must be rejected by the server with a message explaining why."* (`brief.md`, Goal 4)
+- **Ambiguity:** Allowing two simultaneous `Requested` loans creates a deadlock where neither can be issued, and the brief defines no way for an unwanted `Requested` loan to clear.
+- **Chose:** Enforce at most one open loan (`status IN ('requested', 'issued')`) per item via partial unique index `one_open_loan_per_item` (rejecting concurrent/duplicate requests with `409`), and add `requested → cancelled` (allowed by a librarian or the requesting member).
+- **Rejected:** Multiple concurrent requests or a hold queue (listed as an optional stretch goal in the brief).
+
+## 5. Lost Loan Marks Item `Missing` + `"Mark found"` Recovery
+- **Brief quote:** *"An item goes missing and the sheet still shows it as available, so the next person who wants it finds an empty shelf and no explanation."* (`brief.md`, scenario) and *"Nothing in this timeline can be edited or deleted after the fact"* (`brief.md`, Goal 9).
+- **Chose:** Marking a loan `lost` atomically sets `items.missing_since = :now` in the same transaction, blocking new requests/issues and showing `Missing` in the catalogue. If the item turns up later, a librarian's `"Mark found"` clears `missing_since` and appends a `found` event to that lost loan's timeline without changing the loan's `lost` status.
+- **Rejected:** Reopening a `lost` loan or leaving the item `Available` immediately after marking a loan lost.
+
+## 6. Member Privacy on Item History & Conflict Messages
+- **Brief quote:** *"Members can request an item and see their own loans"* (Goal 1) vs *"Opening an item shows every loan ever made against it"* (Goal 3).
+- **Chose:** Resolved the tension in favour of borrower privacy: members see live item availability (`Available` / `Requested` / `Out` / `Overdue` / `Missing`) and only their own loans on `GET /api/items/{id}`, `404` on another member's loan or archived items, and conflict errors without another member's name. Librarians see full loan history and borrower names.
+- **Rejected:** Exposing every member's borrowing history to all members.
+
+## 7. Archiving Refuses Open Loans & `due_date >= today`
+- **Chose:** Refuse archiving any item that has an open loan (`requested` or `issued`, returning `409`), and require `due_date >= today` when issuing or direct-issuing a loan (`422`).
+- **Why:** Prevents archiving an item out from under an active/pending loan and prevents creating an already-overdue loan on day zero. (Borrowers on direct issue can be any existing user, labeled with role in the UI.)

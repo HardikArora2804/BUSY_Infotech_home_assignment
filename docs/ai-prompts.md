@@ -17,7 +17,7 @@
   5. Added CSRF header protection, `issued` includes overdue alignment, OpenAPI type-drift CI check, and Neon `pool_pre_ping`/`pool_recycle`.
 
 ### 3. Antigravity Kickoff & Plan Consolidation (Day 1, Block 1.1)
-- **Prompt:** Audited `AGENTS.md`, brief, plan, and blueprint; flagged brief/plan ambiguities (member item history visibility, archiving `requested` items, librarian borrowers/notes on cancel, `date_trunc` TZ alignment, concurrency test isolation, CI OpenAPI init without `DATABASE_URL`), verified local environment (`Python 3.12.10`, `Node 22.23.5`, `WSL 2` with `.wslconfig`, `Docker 29.10.1`), and consolidated commits to a clean 29-commit plan.
+- **Prompt:** Audited `AGENTS.md`, brief, plan, and blueprint; flagged brief/plan ambiguities, verified local environment (`Python 3.12.10`, `Node 22.23.5`, `WSL 2` with `.wslconfig`, `Docker 29.10.1`), and consolidated commits to a clean ~29–30 commit schedule.
 
 ---
 
@@ -33,12 +33,27 @@
 
 ### 6. Auth, Sessions, Roles & CSRF (Block 1.4)
 - **What was built:** Migration `0001_users_sessions` (`citext`, `pg_trgm`, `(email::text)` trigram index), Argon2id hashing + dummy-hash equalization, SHA-256 session cookies (`7-day` TTL), `X-Requested-With` CSRF middleware, `5 failed / 5 min` clock-wired rate limiter, auth tests, and Login UI + role-based nav.
-- **What went wrong & was fixed:** Calling `with db.begin():` inside routes failed with `InvalidRequestError: A transaction is already begun on this Session` once prior queries triggered SQLAlchemy 2.0 `autobegin` (which would also break any authenticated `POST` after `current_user`). Moved the unit-of-work transaction into `get_db()` (`with Session(...) as session, session.begin():`) and wrapped test `client` requests in `conftest.py` savepoints. Also avoided `EmailStr` so no extra `email-validator` dependency was added outside the fixed stack.
+- **What went wrong & was fixed:** Calling `with db.begin():` inside routes failed with `InvalidRequestError: A transaction is already begun on this Session` once prior queries triggered SQLAlchemy 2.0 `autobegin`. Moved the unit-of-work transaction into `get_db()` and wrapped test `client` requests in `conftest.py` savepoints.
 
 ### 7. Walking Skeleton Deploy & Live Verification (Block 1.5–1.6)
 - **What was built:** Multi-stage `Dockerfile`, SPA fallback (`/assets`, `index.html`, `/api/*` 404), idempotent `seed.py` v1, Render + Neon Singapore deployment, and end-to-end live browser verification.
 - **What broke & was fixed:**
   1. Docker BuildKit warned on shell-form `CMD` (`JSONArgsRecommended`); switched to JSON `CMD ["sh", "-c", "exec uvicorn ..."]`.
-  2. GitHub rejected the first `git push` because the OAuth token lacked `workflow` scope for `.github/workflows/ci.yml`; refreshed `gh auth` with `-s workflow`.
-  3. Local Reliance Jio DNS refused queries for `*.aws.neon.tech` (`Errno 11001`); switched Windows DNS to `1.1.1.1` / `8.8.8.8` with DoH so `alembic` and `seed` succeeded against Neon.
-  4. Live browser verification caught that signing out from `/items` left `state.from=/items` in `RequireAuth`, redirecting the next logged-in user to the previous user's route; fixed in `e7cf964`.
+  2. GitHub rejected the first `git push` because the OAuth token lacked `workflow` scope; refreshed `gh auth` with `-s workflow`.
+  3. Local Reliance Jio DNS refused queries for `*.aws.neon.tech`; switched Windows DNS to `1.1.1.1` / `8.8.8.8` with DoH.
+  4. Live browser verification caught that signing out from `/items` left `state.from=/items` in `RequireAuth`; fixed in `e7cf964`.
+
+---
+
+## Day 2 Execution (Blocks 2.1–2.3)
+
+### 8. Catalogue Items, Custodians & Pickers (Block 2.1)
+- **What was built:** Migration `0002_items_custodians`, `Item` & `ItemCustodian` models, shared `list_items` / `escape_like` search, duplicate-code `409` savepoint handling, archive/restore, custodian validation (`422` for non-librarians), `GET /api/me/custodian-items`, `GET /api/users?role=`, and 6 tests in `test_items.py`.
+- **What was caught:** Added `GET /api/users?role=` in 2.1 upfront so custodian and borrower pickers exist on Day 2 without retrofitting auth routes later.
+
+### 9. Pure Loan State Machine, DB Invariants, Services, Tests & UI (Block 2.2–2.3)
+- **What was built:** Pure `domain/loan_rules.py` transition table + 76 unit checks; migration `0003_loans_events` (`one_open_loan_per_item` partial unique index, `CHECK`s, `forbid_mutation()` triggers on `loan_events`); conditional `UPDATE ... RETURNING` loan services (`request`, `create_direct`, `issue`, `return`, `mark_lost`, `cancel`, `mark_found`, `add_note`), open-loan availability & archive guard; deterministic concurrency, trigger, and IDOR/privacy tests (`100 passed`); Day 2 UI (`CataloguePage`, `ItemDetailPage`, `LoanDetailPage`, `ItemModals`).
+- **What was caught & refined:**
+  1. Kept `domain/loan_rules.py` free of circular imports with `models.py` by defining `loan_status_enum` / `loan_event_type_enum` explicitly in `models.py`.
+  2. Isolated `test_concurrent_requests_only_one_open_loan_survives` in an ephemeral database (`asset_lending_conc_test`) created and dropped around that test so committed concurrency rows never pollute rollback-per-test counts on Day 3.
+  3. Verified `POST /api/items/{id}/found` works with no JSON body (`body: LoanActionNoteRequest | None = None`) as called by `CataloguePage`.

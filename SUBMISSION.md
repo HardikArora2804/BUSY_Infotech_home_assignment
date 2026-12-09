@@ -16,12 +16,12 @@
 
 ## Goal Checklist (1–10)
 - [x] 1. Accounts and roles
-- [ ] 2. Catalogue items
-- [ ] 3. Loans
-- [ ] 4. Loan lifecycle with rules
-- [ ] 5. Custodians
+- [x] 2. Catalogue items
+- [x] 3. Loans
+- [x] 4. Loan lifecycle with rules
+- [x] 5. Custodians
 - [ ] 6. Finding loans
 - [ ] 7. Bulk import, bulk return, CSV export
 - [ ] 8. Dashboard
-- [ ] 9. Immutable loan history
+- [x] 9. Immutable loan history
 - [ ] 10. Overdue loan alerts

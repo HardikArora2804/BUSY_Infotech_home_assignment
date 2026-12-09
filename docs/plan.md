@@ -14,10 +14,10 @@ Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so
 | 1.3 | Frontend skeleton, OpenAPI codegen, CI typecheck | 29 min | 47 min | 1 commit (`c8a12e4`); first `npm install` + build verification |
 | 1.4 | Auth, hashed sessions, CSRF, role checks & UI | 66 min | 66 min | 2 commits (`9fb3086`, `3311a24`); fixed `get_db()` unit-of-work autobegin |
 | 1.5 | Dockerfile, SPA fallback, seed v1, Render + Neon deploy | 36 min | 36 min (+deploy) | 1 commit (`e46759d`); fixed Jio DNS for Neon + verified live URL |
-| 1.6 | Day 1 docs + adversarial review loop | 19 min | ~35 min | Sign-out redirect fix (`e7cf964`) + Day 1 docs/review |
-| 2.1 | Items, custodians, availability, search | 46 min | — | 2 commits |
-| 2.2 | Loan state machine, DB constraints, services, tests, UI | 172 min | — | 5 commits |
-| 2.3 | Day 2 docs + review loop + buffer | 21 min | — | 1 commit |
+| 1.6 | Day 1 docs + adversarial review loop | 19 min | ~35 min | Sign-out redirect fix (`e7cf964`) + Day 1 docs/review (`237d6bb`) |
+| 2.1 | Items, custodians, availability, search | 46 min | 48 min | 2 commits (`c5891ee`, `f0e2da7`); added `GET /api/users?role=` |
+| 2.2 | Loan state machine, DB constraints, services, tests, UI | 172 min | ~180 min active | 5 commits (`65eebec`–`0aff0ed`); isolated concurrency DB test (`100 passed`) |
+| 2.3 | Day 2 docs + review loop + buffer | 21 min | ~21 min | Verified `found` without body, `day-2.md`, `schema.md`, `decisions.md` |
 | 3.1 | Server-side loan list (search/filter/sort/paginate) | 47 min | — | 2 commits |
 | 3.2 | CSV item import + per-row report + samples | 37 min | — | 2 commits |
 | 3.3 | Bulk return (savepoints) + CSV export | 43 min | — | 2 commits |
