@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -8,6 +9,17 @@ from app.domain.loan_rules import (
     LoanEventType,
     LoanStatus,
 )
+
+
+class LoanSortField(StrEnum):
+    REQUESTED_AT = "requested_at"
+    DUE_DATE = "due_date"
+    STATUS = "status"
+
+
+class SortDir(StrEnum):
+    ASC = "asc"
+    DESC = "desc"
 
 
 def _clean_optional_note(value: str | None) -> str | None:
@@ -103,3 +115,10 @@ class LoanRowOut(BaseModel):
 class LoanDetailOut(LoanRowOut):
     events: list[LoanEventOut]
     allowed_actions: list[LoanAction]
+
+
+class LoanListOut(BaseModel):
+    rows: list[LoanRowOut]
+    total: int
+    page: int
+    page_size: int

@@ -1,10 +1,11 @@
 from datetime import date, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.loan_rules import (
+    EffectiveLoanStatus,
     LoanAction,
     LoanEventType,
     LoanStatus,
@@ -20,8 +21,13 @@ from app.schemas.loans import (
     LoanDetailOut,
     LoanEventOut,
     LoanItemRefOut,
+    LoanListOut,
+    LoanRowOut,
+    LoanSortField,
+    SortDir,
 )
 from app.services import items as items_service
+from app.services.sql_utils import escape_like
 
 OPEN_LOAN_STATUSES = (LoanStatus.REQUESTED.value, LoanStatus.ISSUED.value)
 
@@ -498,3 +504,117 @@ def add_loan_note(
     )
     db.flush()
     return get_loan_detail(db, actor, today, loan.id)
+
+
+def list_loans(
+    db: Session,
+    actor: User,
+    today: date,
+    *,
+    q: str | None = None,
+    status: EffectiveLoanStatus | None = None,
+    item_id: int | None = None,
+    borrower_id: int | None = None,
+    sort: LoanSortField = LoanSortField.REQUESTED_AT,
+    dir: SortDir = SortDir.DESC,
+    page: int = 1,
+    page_size: int = 25,
+) -> LoanListOut:
+    filters: list[ColumnElement[bool]] = []
+
+    # Members can only ever inspect their own loans; ignore any borrower_id filter they send.
+    if actor.role != UserRole.LIBRARIAN:
+        filters.append(Loan.borrower_id == actor.id)
+    elif borrower_id is not None:
+        filters.append(Loan.borrower_id == borrower_id)
+
+    if item_id is not None:
+        filters.append(Loan.item_id == item_id)
+
+    if status == EffectiveLoanStatus.OVERDUE:
+        filters.append(and_(Loan.status == LoanStatus.ISSUED.value, Loan.due_date < today))
+    elif status == EffectiveLoanStatus.ISSUED:
+        # "issued" includes overdue everywhere so list totals agree with dashboard "out".
+        filters.append(Loan.status == LoanStatus.ISSUED.value)
+    elif status is not None:
+        filters.append(Loan.status == status.value)
+
+    if q and q.strip():
+        pattern = f"%{escape_like(q.strip())}%"
+        filters.append(
+            or_(
+                Item.title.ilike(pattern, escape="\\"),
+                Item.code.ilike(pattern, escape="\\"),
+                User.name.ilike(pattern, escape="\\"),
+                User.email.ilike(pattern, escape="\\"),
+            )
+        )
+
+    effective_status_rank = case(
+        (
+            and_(Loan.status == LoanStatus.ISSUED.value, Loan.due_date < today),
+            1,
+        ),
+        (Loan.status == LoanStatus.ISSUED.value, 2),
+        (Loan.status == LoanStatus.REQUESTED.value, 3),
+        (Loan.status == LoanStatus.LOST.value, 4),
+        (Loan.status == LoanStatus.RETURNED.value, 5),
+        (Loan.status == LoanStatus.CANCELLED.value, 6),
+        else_=99,
+    )
+
+    is_asc = dir == SortDir.ASC
+    if sort == LoanSortField.DUE_DATE:
+        primary_order = (
+            Loan.due_date.asc().nulls_last() if is_asc else Loan.due_date.desc().nulls_last()
+        )
+    elif sort == LoanSortField.STATUS:
+        primary_order = effective_status_rank.asc() if is_asc else effective_status_rank.desc()
+    else:
+        primary_order = Loan.requested_at.asc() if is_asc else Loan.requested_at.desc()
+
+    base_stmt = (
+        select(Loan, Item, User)
+        .join(Item, Item.id == Loan.item_id)
+        .join(User, User.id == Loan.borrower_id)
+        .where(*filters)
+    )
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Loan)
+            .join(Item, Item.id == Loan.item_id)
+            .join(User, User.id == Loan.borrower_id)
+            .where(*filters)
+        )
+        or 0
+    )
+
+    offset = (page - 1) * page_size
+    rows = db.execute(
+        base_stmt.order_by(primary_order, Loan.id.asc()).offset(offset).limit(page_size)
+    ).all()
+
+    return LoanListOut(
+        rows=[
+            LoanRowOut(
+                id=loan.id,
+                item=LoanItemRefOut.model_validate(item),
+                borrower=LoanBorrowerOut.model_validate(borrower),
+                status=LoanStatus(loan.status),
+                effective_status=compute_effective_status(
+                    LoanStatus(loan.status),
+                    loan.due_date,
+                    today,
+                ),
+                requested_at=loan.requested_at,
+                issued_at=loan.issued_at,
+                due_date=loan.due_date,
+                closed_at=loan.closed_at,
+            )
+            for loan, item, borrower in rows
+        ],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.auth.deps import current_user, require_librarian
 from app.clock import Clock, get_clock, today_local
 from app.config import get_settings
 from app.db import get_db
+from app.domain.loan_rules import EffectiveLoanStatus
 from app.errors import DomainError
 from app.models import User, UserRole
 from app.schemas.loans import (
@@ -13,10 +14,43 @@ from app.schemas.loans import (
     IssueLoanRequest,
     LoanActionNoteRequest,
     LoanDetailOut,
+    LoanListOut,
+    LoanSortField,
+    SortDir,
 )
 from app.services import loans as loans_service
 
 router = APIRouter(tags=["loans"])
+
+
+@router.get("/api/loans", response_model=LoanListOut)
+def list_loans_route(
+    q: str | None = Query(default=None),
+    status: EffectiveLoanStatus | None = Query(default=None),
+    item_id: int | None = Query(default=None),
+    borrower_id: int | None = Query(default=None),
+    sort: LoanSortField = Query(default=LoanSortField.REQUESTED_AT),
+    dir: SortDir = Query(default=SortDir.DESC),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    actor: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> LoanListOut:
+    today = today_local(clock.now(), get_settings().tz)
+    return loans_service.list_loans(
+        db,
+        actor,
+        today,
+        q=q,
+        status=status,
+        item_id=item_id,
+        borrower_id=borrower_id,
+        sort=sort,
+        dir=dir,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post("/api/loans", response_model=LoanDetailOut, status_code=201)

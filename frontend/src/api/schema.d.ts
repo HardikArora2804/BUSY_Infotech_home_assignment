@@ -200,7 +200,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Loans Route */
+        get: operations["list_loans_route_api_loans_get"];
         put?: never;
         /** Create Loan Route */
         post: operations["create_loan_route_api_loans_post"];
@@ -586,6 +587,42 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** LoanListOut */
+        LoanListOut: {
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Rows */
+            rows: components["schemas"]["LoanRowOut"][];
+            /** Total */
+            total: number;
+        };
+        /** LoanRowOut */
+        LoanRowOut: {
+            borrower: components["schemas"]["LoanBorrowerOut"];
+            /** Closed At */
+            closed_at: string | null;
+            /** Due Date */
+            due_date: string | null;
+            effective_status: components["schemas"]["EffectiveLoanStatus"];
+            /** Id */
+            id: number;
+            /** Issued At */
+            issued_at: string | null;
+            item: components["schemas"]["LoanItemRefOut"];
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            status: components["schemas"]["LoanStatus"];
+        };
+        /**
+         * LoanSortField
+         * @enum {string}
+         */
+        LoanSortField: "requested_at" | "due_date" | "status";
         /**
          * LoanStatus
          * @enum {string}
@@ -603,6 +640,11 @@ export interface components {
             /** Librarian Ids */
             librarian_ids: number[];
         };
+        /**
+         * SortDir
+         * @enum {string}
+         */
+        SortDir: "asc" | "desc";
         /** UserOut */
         UserOut: {
             /** Email */
@@ -1062,6 +1104,46 @@ export interface operations {
                     "application/json": {
                         [key: string]: string | number;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_loans_route_api_loans_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                status?: components["schemas"]["EffectiveLoanStatus"] | null;
+                item_id?: number | null;
+                borrower_id?: number | null;
+                sort?: components["schemas"]["LoanSortField"];
+                dir?: components["schemas"]["SortDir"];
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanListOut"];
                 };
             };
             /** @description Validation Error */
