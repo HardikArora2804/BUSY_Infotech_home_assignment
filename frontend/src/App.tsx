@@ -7,6 +7,7 @@ import { CataloguePage } from "./pages/CataloguePage";
 import { HomePage } from "./pages/HomePage";
 import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoanDetailPage } from "./pages/LoanDetailPage";
+import { LoansPage } from "./pages/LoansPage";
 import { LoginPage } from "./pages/LoginPage";
 
 const queryClient = new QueryClient();
@@ -35,7 +36,7 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/items" element={<CataloguePage />} />
               <Route path="/items/:itemId" element={<ItemDetailPage />} />
-              <Route path="/loans" element={<ComingSoon title="Loans" />} />
+              <Route path="/loans" element={<LoansPage />} />
               <Route path="/loans/:loanId" element={<LoanDetailPage />} />
               <Route element={<RequireRole role="librarian" />}>
                 <Route path="/custodian-items" element={<CataloguePage myCustodianOnly />} />
