@@ -1,46 +1,80 @@
 # Design Decisions
 
-## 1. Stack: FastAPI (sync) + SQLAlchemy 2.0 + React/Mantine + TypeScript
-- **Chose:** Python 3.12 + FastAPI (`sync def` handlers), SQLAlchemy 2.0, psycopg 3, Alembic, Pydantic v2 on the backend; React + Vite + Mantine + TanStack Query + `openapi-fetch` (`openapi-typescript`) on the frontend.
-- **Rejected:** Django admin/templates (too rigid for custom per-row bulk reports and rule-driven action payloads) or learning a brand-new stack.
-- **Why:** FastAPI + Pydantic v2 gives typed validation and an OpenAPI schema from which TypeScript client types are generated automatically; sync SQLAlchemy with raw SQL migrations keeps partial unique indexes and triggers explicit and easy to explain.
+## 1. Backend and frontend stack
+**Problem:** The app needs server-enforced business rules, CSV uploads/exports, and a React UI where TypeScript types stay aligned with backend endpoints.
 
-## 2. Hosting: Neon Postgres + Single Render Docker Web Service
-- **Chose:** Neon free Postgres + one Render Docker web service serving both `/api/*` and the built React SPA on the same origin.
-- **Rejected:** Render Postgres free (expires after 30 days), Supabase free (pauses after ~7 days of inactivity), and split Vercel + Render origins (turns session cookies cross-site unless proxied).
-- **Why:** Reviewers may open the submission weeks later; Neon wakes from scale-to-zero in milliseconds without expiring in 30 days, and same-origin serving avoids CORS and cross-site cookie blocking (`SameSite=Lax`).
+**Solution:** Python 3.12 with sync FastAPI, SQLAlchemy 2.0, psycopg 3, and Alembic on the backend; React, Vite, Mantine, TanStack Query, and `openapi-fetch` on the frontend, with `openapi-typescript` generating types from `backend/openapi.json` and CI checking for drift.
 
-## 3. Time as a Parameter (Later Reversed from v1)
-- **Initial v1 choice:** Use SQL `now()` / column defaults for timestamps and store `due_at` as `timestamptz`.
-- **Later reversed because:** An adversarial design review showed SQL `now()` cannot be controlled by an injected Python test clock (breaking deterministic overdue/alert tests and realistic historical seeding), and UTC `timestamptz` due dates cause off-by-one overdue and weekly boundary bugs across timezones.
-- **Final v2 choice:** Inject a `Clock` (`now` in UTC, `today_local` in `APP_TIMEZONE`), bind `:now` and `:today` explicitly in queries, omit DB defaults on business timestamps, and store `due_date` as `date` (`overdue = status='issued' AND due_date < :today`).
+**Reason:** FastAPI + Pydantic validates inputs at the API boundary and exports one OpenAPI schema that drives frontend types automatically. Sync SQLAlchemy makes PostgreSQL transactions, partial indexes, and triggers easier to read and debug than async ORM code or customizing Django admin for per-row bulk reports.
 
-## 4. At Most One Open Loan per Item & `Requested → Cancelled`
-- **Brief quote:** *"While a catalogue item has any open loan against it — Requested or Issued, including one that has become overdue — the server refuses to issue that item on a different loan. Any other move must be rejected by the server with a message explaining why."* (`brief.md`, Goal 4)
-- **Ambiguity:** Allowing two simultaneous `Requested` loans creates a deadlock where neither can be issued, and the brief defines no way for an unwanted `Requested` loan to clear.
-- **Chose:** Enforce at most one open loan (`status IN ('requested', 'issued')`) per item via partial unique index `one_open_loan_per_item` (rejecting concurrent/duplicate requests with `409`), and add `requested → cancelled` (allowed by a librarian or the requesting member).
-- **Rejected:** Multiple concurrent requests or a hold queue (listed as an optional stretch goal in the brief).
+---
 
-## 5. Lost Loan Marks Item `Missing` + `"Mark found"` Recovery
-- **Brief quote:** *"An item goes missing and the sheet still shows it as available, so the next person who wants it finds an empty shelf and no explanation."* (`brief.md`, scenario) and *"Nothing in this timeline can be edited or deleted after the fact"* (`brief.md`, Goal 9).
-- **Chose:** Marking a loan `lost` atomically sets `items.missing_since = :now` in the same transaction, blocking new requests/issues and showing `Missing` in the catalogue. If the item turns up later, a librarian's `"Mark found"` clears `missing_since` and appends a `found` event to that lost loan's timeline without changing the loan's `lost` status.
-- **Rejected:** Reopening a `lost` loan or leaving the item `Available` immediately after marking a loan lost.
+## 2. Single-origin hosting on Render and Neon Postgres
+**Problem:** On a free-tier deployment, cookie sessions must work reliably across browsers and demo data should not disappear after 30 days.
 
-## 6. Member Privacy on Item History & Conflict Messages
-- **Brief quote:** *"Members can request an item and see their own loans"* (Goal 1) vs *"Opening an item shows every loan ever made against it"* (Goal 3).
-- **Chose:** Resolved the tension in favour of borrower privacy: members see live item availability (`Available` / `Requested` / `Out` / `Overdue` / `Missing`) and only their own loans on `GET /api/items/{id}`, `404` on another member's loan or archived items, and conflict errors without another member's name. Librarians see full loan history and borrower names.
-- **Rejected:** Exposing every member's borrowing history to all members.
+**Solution:** Built the React app into static files served by FastAPI inside one Render Docker container, backed by Neon PostgreSQL in Singapore.
 
-## 7. Archiving Refuses Open Loans & `due_date >= today`
-- **Chose:** Refuse archiving any item that has an open loan (`requested` or `issued`, returning `409`), and require `due_date >= today` when issuing or direct-issuing a loan (`422`).
-- **Why:** Prevents archiving an item out from under an active/pending loan and prevents creating an already-overdue loan on day zero. (Borrowers on direct issue can be any existing user, labeled with role in the UI.)
+**Reason:** Hosting API and UI on separate domains forces cross-site cookies (`SameSite=None`), which strict browsers often block. One origin lets `HttpOnly; SameSite=Lax` cookies work without CORS config. Neon was chosen over Render's free Postgres (expires after 30 days) and Supabase free tier (pauses when idle).
 
-## 8. Savepoint-Isolated Bulk Return & Formula-Safe Text CSV Export
-- **Brief quote:** *"report per loan what succeeded and what was rejected, such as a loan that was already returned. Separately, export every item currently out on loan, with its borrower and due date, as a CSV file."* (`brief.md`, Goal 7)
-- **Chose:** Run `POST /api/loans/bulk-return` inside one outer transaction with `db.begin_nested()` savepoints per deduplicated `loan_id` (capped at 200), and sanitize spreadsheet formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) with a leading `'` strictly on text columns in `GET /api/loans/export.csv` (keeping `loan_id` numeric).
-- **Rejected:** Rolling back the whole batch on one invalid ID, issuing 200 separate transactions, or wrapping numeric IDs/numbers in quotes/apostrophes.
+---
 
-## 9. Per-Loan Alert Dismissals (`alert_dismissals` Keyed by `loan_id`)
-- **Brief quote:** *"A librarian can dismiss the alert for that loan. If the item is later issued again and becomes overdue on the new loan, the alert returns."* (`brief.md`, Goal 10)
-- **Chose:** Store dismissals in `alert_dismissals(loan_id PK)` with `ON CONFLICT DO NOTHING` rather than an `items.alert_dismissed_at` flag or mutating `loans`.
-- **Why:** Keying by `loan_id` makes re-alerting automatic on any future loan for the same item, and `ON CONFLICT DO NOTHING` prevents double-click `500` errors without needing extra lock rows.
+## 3. Application clock and `DATE` due dates *(reversed from initial design)*
+**Problem:** At first I used PostgreSQL `now()` defaults for timestamps and `timestamptz` for `due_at`. That broke down because Python tests could not control SQL `now()` to simulate overdue loans or multi-week history, and UTC timestamps caused off-by-one date bugs around local midnight.
+
+**Solution:** Removed database timestamp defaults from business columns and injected a `Clock` passing UTC `now` and local `today` (`APP_TIMEZONE = Asia/Kolkata`) into every service. Changed `due_date` to a plain `DATE` (`overdue = status = 'issued' AND due_date < :today`).
+
+**Reason:** Passing time from the app makes overdue checks, weekly dashboard counts, session expiration tests, and multi-week seeding repeatable and timezone-accurate.
+
+---
+
+## 4. One open loan per item and `Requested -> Cancelled`
+**Problem:** Checking availability in Python alone creates a race condition where two concurrent requests can both succeed. Also, if a request cannot be cancelled, an unwanted request blocks that item indefinitely.
+
+**Solution:** Added a partial unique index `one_open_loan_per_item` on `loans(item_id) WHERE status IN ('requested', 'issued')` (`409` on conflict), and added `requested -> cancelled` for the librarian or requesting member.
+
+**Reason:** PostgreSQL guarantees uniqueness under concurrent requests even if two requests arrive at the same millisecond, and cancellation unblocks stale requests without building a full hold queue.
+
+---
+
+## 5. Item `missing_since` flag and `"Mark found"` recovery
+**Problem:** If marking a loan `lost` just closes the loan row, the item no longer has an open loan and appears available in the catalogue even though the shelf is empty. Reopening the `lost` loan would alter immutable history.
+
+**Solution:** Marking a loan `lost` sets `items.missing_since = :now` in the same transaction, showing `Missing` and blocking new loans. If the item turns up later, `"Mark found"` clears `missing_since` and appends a `found` event to that lost loan while keeping its status `lost`.
+
+**Reason:** The catalogue accurately warns users that the item is missing while `loan_events` remains strictly append-only.
+
+---
+
+## 6. Member privacy on item history and conflict errors
+**Problem:** Listing every borrower on an item page or inside conflict messages exposes other members' borrowing history.
+
+**Solution:** Members see current item availability (`Available`, `Requested`, `Out`, `Overdue`, `Missing`) and only their own past loans on item pages. Conflict errors for members hide who has the item, and another member's loan or archived items return `404`. Librarians see full history and borrower names.
+
+**Reason:** Everyone can see whether equipment is free without revealing who borrowed it.
+
+---
+
+## 7. Archive guard, row locking, and valid due dates
+**Problem:** Archiving an item with an open loan strands that loan, a concurrent archive/lost action could race with issuing a request, and a past due date creates an overdue loan immediately.
+
+**Solution:** Blocked archiving items with any `requested` or `issued` loan (`409`), locked the `Item` row (`SELECT ... FOR UPDATE`) before borrowing, issuing, or archiving, and rejected `due_date < today` (`422`). Direct issue allows any existing user account as borrower, labeled by role.
+
+**Reason:** Row locking prevents status vs archive races, and rejecting past due dates prevents accidental day-zero overdue loans.
+
+---
+
+## 8. Savepoint bulk return and text-only CSV formula escaping
+**Problem:** Inside a single transaction, one already-returned or missing loan in a bulk return cancels the valid returns too. On exports, spreadsheet apps can run formulas if text starts with `=`, `+`, `-`, `@`, `\t`, or `\r`, while blindly quoting everything mangles numeric columns like IDs.
+
+**Solution:** Ran `POST /api/loans/bulk-return` with a nested savepoint (`db.begin_nested()`) per loan, sorting IDs ascending before locking while returning results in the original order. In `GET /api/loans/export.csv`, prefixed formula characters with `'` on text fields only.
+
+**Reason:** Savepoints let valid returns commit together while reporting individual failures, sorted locks avoid deadlocks when two bulk returns overlap, and text-only escaping keeps numbers numeric.
+
+---
+
+## 9. Overdue alert dismissals stored per loan
+**Problem:** Storing alert dismissal as a flag on `items` would hide future overdue alerts if the item is returned and loaned out again later.
+
+**Solution:** Stored dismissals in `alert_dismissals(loan_id PK)` using `INSERT ... ON CONFLICT DO NOTHING`.
+
+**Reason:** Because each dismissal belongs to a specific `loan_id`, a new overdue loan on the same item raises an alert automatically, and `ON CONFLICT DO NOTHING` prevents errors on duplicate clicks.

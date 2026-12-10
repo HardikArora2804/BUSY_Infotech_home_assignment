@@ -1,49 +1,41 @@
 # Architecture
 
-## Moving Pieces & Where Each Runs
+## Overview
+The app runs as a single Docker service on Render that serves both the React frontend and the FastAPI backend from the same URL, connected to a PostgreSQL 16 database on Neon.
 
 ```text
-Browser (React 19 + Vite + Mantine + TanStack Query + openapi-fetch)
-   │  same-origin HTTPS fetch, HttpOnly session_id cookie + X-Requested-With: fetch
+Browser (React + Mantine + TanStack Query)
+   │  HTTPS requests with session cookie + X-Requested-With header
    ▼
-Render Docker Web Service (Single Container, Singapore)
-   ├── StaticFiles / SPA fallback  → serves built Vite bundle (./static) & index.html
-   ├── FastAPI api/                → thin sync handlers (auth, users, items, imports, loans, dashboard, alerts, health)
-   ├── auth/                       → Argon2id hashing, SHA-256 session tokens, CSRF middleware & login rate limit
-   ├── domain/                     → pure Python rules with zero I/O (loan_rules.py, csv_rows.py)
-   ├── services/                   → transactional use-cases taking (db, actor, now, ...) without committing
-   └── SQLAlchemy 2.0 + psycopg 3  → pool_pre_ping=True, pool_recycle=240, pool_size=5
+Render Web Service (Singapore)
+   ├── Static files         -> serves built React pages & assets
+   ├── API routes (api/)    -> handles requests and reads/validates inputs
+   ├── Auth helpers (auth/) -> Argon2 password checks, hashed session cookies, CSRF & rate limit
+   ├── Rules (domain/)      -> pure Python checks for loan transitions and CSV rows
+   ├── Services (services/) -> database logic that takes (db, actor, now, ...)
+   └── SQLAlchemy + psycopg -> pooled Postgres connection with keep-alive checks
    │
    ▼
-Neon PostgreSQL 16 (ap-southeast-1, Singapore)
-   └── extensions (citext, pg_trgm), CHECKs, partial unique index one_open_loan_per_item & loan_events triggers
+Neon PostgreSQL 16 (Singapore)
+   └── tables, unique open-loan index, and append-only triggers on loan history
 ```
 
-- **Local development:** Docker Compose runs `postgres:16` on `:5432`, FastAPI runs on `:8000` via `uvicorn`, and Vite proxies `/api/*` to `:8000` so same-origin `SameSite=Lax` cookies work identically in dev and production.
-- **CI (GitHub Actions):** Runs `ruff check .`, `alembic upgrade head`, and `pytest -q` against a `postgres:16` container, plus runs `dump_openapi.py` and `openapi-typescript` and fails via `git diff --exit-code` if `backend/openapi.json` or `frontend/src/api/schema.d.ts` are stale before `npm run build`.
+Locally, `docker-compose.yml` runs PostgreSQL 16, Uvicorn runs FastAPI on port 8000, and Vite runs the React dev server on port 5173 while forwarding `/api/*` requests to port 8000. On every push, GitHub Actions runs `ruff` linting, Alembic migrations, `pytest`, an OpenAPI type check, and the frontend build.
 
-## How They Talk to Each Other
-- **Typed contract:** `backend/scripts/dump_openapi.py` emits `backend/openapi.json` directly from `app.openapi()` without connecting to Postgres, and `openapi-typescript` generates `frontend/src/api/schema.d.ts` consumed by `frontend/src/api/client.ts`.
-- **Auth & CSRF:** `POST /api/auth/login` verifies Argon2id hashes, stores a SHA-256 digest of a 32-byte random token in `sessions`, and sets an `HttpOnly; SameSite=Lax` cookie (`Secure` in `ENV=prod`). Middleware in `app/auth/csrf.py` requires `X-Requested-With: fetch` on all `POST`/`PUT`/`PATCH`/`DELETE` requests.
-- **Unit of work & errors:** `Depends(get_db, scope="function")` opens and commits `with Session(...) as session, session.begin():` before sending the HTTP response; services never call `commit()`, and only `bulk_return_loans` and duplicate-code/open-loan handlers use inner savepoints (`db.begin_nested()`). Both `DomainError` and FastAPI `RequestValidationError` map uniformly to structured `{code, message}` JSON responses displayed directly by the UI.
+## How the Pieces Talk to Each Other
+`backend/scripts/dump_openapi.py` exports the API spec into `backend/openapi.json` without needing a running database, and `openapi-typescript` builds `frontend/src/api/schema.d.ts` from it. Because CI checks for differences after regenerating these files, frontend TypeScript types stay aligned with backend endpoints.
 
-## Representative Request Path End-to-End: Librarian Returns Loan `#42`
+Login checks the password with Argon2, saves a SHA-256 hash of a random session token in the `sessions` table, and sends that token back in an `HttpOnly` cookie (`SameSite=Lax`). To prevent cross-site form attacks (`POST`/`PUT`/`PATCH`/`DELETE`), middleware in `backend/app/auth/csrf.py` checks for an `X-Requested-With: fetch` header added by `frontend/src/api/client.ts`.
 
-1. **Browser (`frontend/src/pages/LoanDetailPage.tsx`):** Librarian enters an optional note and clicks **Mark returned**, triggering `transitionMutation.mutate("return")`.
-2. **Typed client (`frontend/src/api/client.ts`):** `openapi-fetch` sends `POST /api/loans/42/return` with same-origin cookies and header `X-Requested-With: fetch`.
-3. **Middleware (`backend/app/auth/csrf.py`):** Confirms `X-Requested-With: fetch` is present on the mutating request.
-4. **Dependencies (`backend/app/auth/deps.py`, `backend/app/db.py`, `backend/app/clock.py`):**
-   - `Depends(get_db, scope="function")` opens the request transaction (`session.begin()`) and commits before headers/body leave the server.
-   - `require_librarian` hashes the `session_id` cookie with SHA-256, looks up the unexpired session + `User`, and verifies `role == 'librarian'` (or returns `401` / `403`).
-   - `get_clock()` provides aware UTC `now` and local `today` in `APP_TIMEZONE` (`Asia/Kolkata`).
-5. **Thin route (`backend/app/api/loans.py`):** `return_loan_route` validates `LoanActionNoteRequest` and delegates to `loans_service.return_loan(db, actor, now, today, 42, note=...)`.
-6. **Domain + Service (`backend/app/domain/loan_rules.py` & `backend/app/services/loans.py`):**
-   - `_load_loan_for_action` fetches loan `#42` and calls `validate_transition(...)` against the pure transition table (`ISSUED → RETURNED`).
-   - `_apply_conditional_transition` executes an atomic conditional `UPDATE loans SET status='returned', closed_at=:now WHERE id=42 AND status IN ('issued') RETURNING id` (raising `409` if another writer changed it concurrently).
-   - Inserts an immutable `returned` row into `loan_events` (`occurred_at = :now`, optional librarian `note`) and flushes.
-7. **Response & UI update:** Exiting `get_db()` commits the transaction (`Loan` update + `LoanEvent` insert atomically). `200 LoanDetailOut` returns updated status + timeline, and TanStack Query invalidates `["loan", 42]`, `["loans"]`, `["items"]`, `["dashboard"]`, and `["alerts-count"]`.
+Database transactions are managed per request using `Depends(get_db, scope="function")`, so changes are committed to Postgres before the response is sent back to the browser. Services never commit on their own. Both custom `DomainError` exceptions and FastAPI input validation errors return a simple `{code, message}` JSON response so the UI can show clear messages.
 
-## What We Decided Not to Build
-- **Separate frontend host (e.g., Vercel + Render):** Avoided cross-site cookie friction (`SameSite=None` blocked in strict browsers) and CORS setup by serving the React build from FastAPI on one origin.
-- **JWTs in `localStorage`:** Avoided because logged-out tokens cannot be revoked immediately server-side.
-- **Background cron workers, Redis, WebSockets, or reservation queues:** Overdue status is computed dynamically from `due_date < :today`, single-instance in-memory rate limiting suffices for demo scale, and hold queues were intentionally left in the brief's optional stretch list.
+## Example Request Path: Librarian Marks Loan `#42` Returned
+
+1. On `frontend/src/pages/LoanDetailPage.tsx`, the librarian types an optional note and clicks **Mark returned**.
+2. `frontend/src/api/client.ts` sends `POST /api/loans/42/return` with the `session_id` cookie and `X-Requested-With: fetch`.
+3. `backend/app/auth/csrf.py` verifies the custom header is present.
+4. `get_db` starts a database transaction (`session.begin()`), `require_librarian` confirms the cookie belongs to a valid librarian user, and `get_clock()` passes UTC `now` plus local `today` (`Asia/Kolkata`).
+5. `return_loan_route` in `backend/app/api/loans.py` calls `loans_service.return_loan(...)`.
+6. `validate_transition` in `backend/app/domain/loan_rules.py` confirms an `issued` loan can move to `returned` when triggered by a librarian.
+7. `loans_service` runs a conditional `UPDATE loans SET status='returned', closed_at=:now WHERE id=42 AND status IN ('issued') RETURNING id` (returning `409` if someone else already updated it) and inserts a `returned` row into `loan_events` with the note.
+8. When the route finishes, `get_db` commits both changes together and returns `200`, prompting the frontend to refresh loan, item, dashboard, and alert views.
