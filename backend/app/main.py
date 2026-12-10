@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
@@ -54,6 +55,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(alerts_router)
     app.include_router(dashboard_router)
     app.include_router(imports_router)
     app.include_router(items_router)

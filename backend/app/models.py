@@ -161,3 +161,19 @@ class LoanEvent(Base):
     actor_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AlertDismissal(Base):
+    __tablename__ = "alert_dismissals"
+
+    loan_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("loans.id"),
+        primary_key=True,
+    )
+    dismissed_by: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id"),
+        nullable=False,
+    )
+    dismissed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

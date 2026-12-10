@@ -16,6 +16,40 @@
         "title": "AddNoteRequest",
         "type": "object"
       },
+      "AlertCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "AlertCountOut",
+        "type": "object"
+      },
+      "AlertListOut": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/OverdueAlertOut"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alerts",
+          "count"
+        ],
+        "title": "AlertListOut",
+        "type": "object"
+      },
       "AvailabilityStatus": {
         "enum": [
           "available",
@@ -323,6 +357,24 @@
           "status_breakdown"
         ],
         "title": "DashboardOut",
+        "type": "object"
+      },
+      "DismissAlertOut": {
+        "properties": {
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "boolean"
+          },
+          "loan_id": {
+            "title": "Loan Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "loan_id",
+          "dismissed"
+        ],
+        "title": "DismissAlertOut",
         "type": "object"
       },
       "EffectiveLoanStatus": {
@@ -1177,6 +1229,44 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "OverdueAlertOut": {
+        "properties": {
+          "borrower": {
+            "$ref": "#/components/schemas/LoanBorrowerOut"
+          },
+          "days_overdue": {
+            "title": "Days Overdue",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "title": "Issued At",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/LoanItemRefOut"
+          },
+          "loan_id": {
+            "title": "Loan Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "loan_id",
+          "item",
+          "borrower",
+          "issued_at",
+          "due_date",
+          "days_overdue"
+        ],
+        "title": "OverdueAlertOut",
+        "type": "object"
+      },
       "SetCustodiansRequest": {
         "properties": {
           "librarian_ids": {
@@ -1320,6 +1410,162 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/alerts": {
+      "get": {
+        "operationId": "list_alerts_route_api_alerts_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Alerts Route",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/alerts/count": {
+      "get": {
+        "operationId": "alert_count_route_api_alerts_count_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Alert Count Route",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/alerts/{loan_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_alert_route_api_alerts__loan_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "loan_id",
+            "required": true,
+            "schema": {
+              "title": "Loan Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DismissAlertOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Alert Route",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",

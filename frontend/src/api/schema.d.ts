@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Alerts Route */
+        get: operations["list_alerts_route_api_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert Count Route */
+        get: operations["alert_count_route_api_alerts_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{loan_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Alert Route */
+        post: operations["dismiss_alert_route_api_alerts__loan_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -424,6 +475,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** AlertCountOut */
+        AlertCountOut: {
+            /** Count */
+            count: number;
+        };
+        /** AlertListOut */
+        AlertListOut: {
+            /** Alerts */
+            alerts: components["schemas"]["OverdueAlertOut"][];
+            /** Count */
+            count: number;
+        };
         /**
          * AvailabilityStatus
          * @enum {string}
@@ -523,6 +586,13 @@ export interface components {
             status_breakdown: components["schemas"]["StatusCountOut"][];
             /** Total Items */
             total_items: number;
+        };
+        /** DismissAlertOut */
+        DismissAlertOut: {
+            /** Dismissed */
+            dismissed: boolean;
+            /** Loan Id */
+            loan_id: number;
         };
         /**
          * EffectiveLoanStatus
@@ -800,6 +870,25 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** OverdueAlertOut */
+        OverdueAlertOut: {
+            borrower: components["schemas"]["LoanBorrowerOut"];
+            /** Days Overdue */
+            days_overdue: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            item: components["schemas"]["LoanItemRefOut"];
+            /** Loan Id */
+            loan_id: number;
+        };
         /** SetCustodiansRequest */
         SetCustodiansRequest: {
             /** Librarian Ids */
@@ -863,6 +952,101 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_alerts_route_api_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alert_count_route_api_alerts_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertCountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_alert_route_api_alerts__loan_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: number;
+            };
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissAlertOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;
