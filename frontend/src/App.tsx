@@ -1,8 +1,8 @@
-import { Card, Text, Title } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth, RequireRole } from "./auth/RequireAuth";
 import { AppLayout } from "./components/AppLayout";
+import { AlertsPage } from "./pages/AlertsPage";
 import { CataloguePage } from "./pages/CataloguePage";
 import { HomePage } from "./pages/HomePage";
 import { ImportPage } from "./pages/ImportPage";
@@ -12,19 +12,6 @@ import { LoansPage } from "./pages/LoansPage";
 import { LoginPage } from "./pages/LoginPage";
 
 const queryClient = new QueryClient();
-
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <Card withBorder radius="md" p="lg" maw={480}>
-      <Title order={4} mb="xs">
-        {title}
-      </Title>
-      <Text size="sm" c="dimmed">
-        Scheduled for Day 3.
-      </Text>
-    </Card>
-  );
-}
 
 export function App() {
   return (
@@ -41,7 +28,7 @@ export function App() {
               <Route path="/loans/:loanId" element={<LoanDetailPage />} />
               <Route element={<RequireRole role="librarian" />}>
                 <Route path="/custodian-items" element={<CataloguePage myCustodianOnly />} />
-                <Route path="/alerts" element={<ComingSoon title="Overdue alerts" />} />
+                <Route path="/alerts" element={<AlertsPage />} />
                 <Route path="/import" element={<ImportPage />} />
               </Route>
             </Route>

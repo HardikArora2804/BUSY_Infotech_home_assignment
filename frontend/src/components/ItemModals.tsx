@@ -264,6 +264,10 @@ export function DirectLoanModal({
     onSuccess: (loan) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["custodian-items"] });
+      queryClient.invalidateQueries({ queryKey: ["loans"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["alerts-count"] });
       queryClient.invalidateQueries({ queryKey: ["item", loan.item.id] });
       notifications.show({
         color: "green",

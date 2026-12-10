@@ -73,8 +73,12 @@ export function LoanDetailPage() {
 
   const refreshAll = (itemId?: number) => {
     queryClient.invalidateQueries({ queryKey: ["loan", id] });
+    queryClient.invalidateQueries({ queryKey: ["loans"] });
     queryClient.invalidateQueries({ queryKey: ["items"] });
     queryClient.invalidateQueries({ queryKey: ["custodian-items"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["alerts"] });
+    queryClient.invalidateQueries({ queryKey: ["alerts-count"] });
     if (itemId) {
       queryClient.invalidateQueries({ queryKey: ["item", itemId] });
     }

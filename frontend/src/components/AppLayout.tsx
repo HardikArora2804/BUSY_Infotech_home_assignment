@@ -1,5 +1,7 @@
 import { AppShell, Badge, Button, Group, NavLink, Stack, Text, Title } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { apiClient } from "../api/client";
 import { useLogout, useMe } from "../auth/useAuth";
 
 export function AppLayout() {
@@ -9,6 +11,21 @@ export function AppLayout() {
   const logout = useLogout();
 
   const isLibrarian = user?.role === "librarian";
+
+  const alertCountQuery = useQuery({
+    queryKey: ["alerts-count"],
+    enabled: isLibrarian,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/alerts/count");
+      if (error || !data) {
+        return { count: 0 };
+      }
+      return data;
+    },
+  });
+  const alertCount = alertCountQuery.data?.count ?? 0;
 
   const handleLogout = () => {
     navigate("/login", { replace: true, state: { signedOut: true } });
@@ -79,6 +96,13 @@ export function AppLayout() {
                 to="/alerts"
                 label="Overdue alerts"
                 active={location.pathname === "/alerts"}
+                rightSection={
+                  alertCount > 0 ? (
+                    <Badge size="xs" color="red" variant="filled">
+                      {alertCount}
+                    </Badge>
+                  ) : null
+                }
               />
               <NavLink
                 component={Link}
