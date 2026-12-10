@@ -1,7 +1,7 @@
 # Build Plan
 
 ## Strategy & Order
-Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so each day lands a complete milestone and includes review/fix buffer:
+Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so each day closes a cohesive deployable milestone (walking skeleton on Day 1, core invariants on Day 2, reporting/search/alerts on Day 3) and reserves daily review/fix buffer instead of spreading context-switching overhead across six small bursts:
 1. **Day 1 (4h) — Walking skeleton & auth:** Repo/docs, backend + local Postgres + rollback test harness, React/Mantine + OpenAPI typegen, session-cookie auth + CSRF + roles, and early Render/Neon deploy. *(Proves deployment, DB connectivity, and server-side auth on Day 1.)*
 2. **Day 2 (4h) — Core domain & DB invariants:** Items + custodians + availability, pure loan state machine + migration `0003` (`one_open_loan_per_item`, `loan_events` trigger) + deterministic concurrency & IDOR tests + core UI.
 3. **Day 3 (4h) — Search, bulk, dashboard, alerts & polish:** Server-side loan list, CSV import report, savepoint bulk return + safe CSV export, dashboard + 8-week series, overdue alerts + re-appearance test, realistic clock-driven seed, and final docs.
@@ -18,13 +18,14 @@ Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so
 | 2.1 | Items, custodians, availability, search | 46 min | 48 min | 2 commits (`c5891ee`, `f0e2da7`); added `GET /api/users?role=` |
 | 2.2 | Loan state machine, DB constraints, services, tests, UI | 172 min | ~180 min active | 5 commits (`65eebec`–`0aff0ed`); isolated concurrency DB test (`100 passed`) |
 | 2.3 | Day 2 docs + review loop + buffer | 21 min | ~21 min | Verified `found` without body, `day-2.md`, `schema.md`, `decisions.md` |
-| 3.1 | Server-side loan list (search/filter/sort/paginate) | 47 min | — | 2 commits |
-| 3.2 | CSV item import + per-row report + samples | 37 min | — | 2 commits |
-| 3.3 | Bulk return (savepoints) + CSV export | 43 min | — | 2 commits |
-| 3.4 | Dashboard counts, breakdowns, 8-week chart | 48 min | — | 2 commits |
-| 3.5 | Overdue alerts + dismiss + re-alert test | 39 min | — | 2 commits |
-| 3.6 | Realistic clock-seeded demo data | 17 min | — | 1 commit |
-| 3.7 | Day 3 review loop, final docs, submission | 11 min | — | 1 commit (+ buffer) |
+| 3.1 | Server-side loan list (search/filter/sort/paginate) | 47 min | ~50 min active | 2 commits (`c11a37a`, `7712618`); URL-synced filters + `LoansPage` |
+| 3.2 | CSV item import + per-row report + samples | 37 min | ~35 min active | 2 commits (`2d1b894`, `f31cb3a`); `samples/*.csv` + `ImportPage` |
+| 3.3 | Bulk return (savepoints) + CSV export | 43 min | ~40 min active | 2 commits (`03a5818`, `4143385`); formula-safe export + per-loan results |
+| 3.4 | Dashboard counts, breakdowns, 8-week chart | 48 min | ~45 min active | 2 commits (`b983d90`, `2dd5f32`); fixed Postgres `CASE` enum-to-`Text` cast |
+| 3.5 | Overdue alerts + dismiss + re-alert test | 39 min | ~35 min active | 2 commits (`0406ff7`, `baa37c5`); migration `0004` + nav badge polling |
+| 3.6 | Realistic clock-seeded demo data | 17 min | ~15 min | 1 commit (`537ff21`); 50 items, 11 users, 8-week history via services |
+| 3.7 | Day 3 review loop, final docs, submission | 11 min | ~15 min | All 10 goals verified (`111 passed`); Day 3 review + final docs |
 
 ## What Was Cut When Short
-*(None yet; fallback cut order: UI polish → member item-level loan list → Mark found.)*
+- All 10 required brief goals, core safeguards, and tests shipped in full without cuts.
+- Optional post-goal hardening left out to stay within the 12-hour budget: splitting a restricted `app_rw` database runtime role (documented in `docs/schema.md`) and adding a daily `--top-up` GitHub Action (documented in `SUBMISSION.md`; use `python -m app.seed --reset` pre-submission instead).

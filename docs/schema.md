@@ -1,6 +1,6 @@
 # Database Schema
 
-*(Updated after Migration `0003`; `alert_dismissals` in Migration `0004` will be added on Day 3.)*
+*(Covers migrations `0001_users_sessions` through `0004_alert_dismissals`.)*
 
 ## Tables, Columns, and Types
 
@@ -58,6 +58,11 @@
 - `INDEX ix_loan_events_loan_id_occurred_at` on `(loan_id, occurred_at)`
 - **Triggers (`forbid_mutation()`):** `BEFORE UPDATE OR DELETE` (per row) and `BEFORE TRUNCATE` (per statement) raise an exception so history cannot be altered or deleted.
 
+### `alert_dismissals`
+- `loan_id BIGINT PRIMARY KEY REFERENCES loans(id)` — keyed per loan so a later overdue loan on the same item alerts again
+- `dismissed_by BIGINT NOT NULL REFERENCES users(id)`
+- `dismissed_at TIMESTAMPTZ NOT NULL` *(no DB default)*
+
 ---
 
 ## Relationships (1-to-Many vs Many-to-Many)
@@ -66,6 +71,7 @@
 - `users` (borrower) → `loans`: **1-to-many**
 - `loans` → `loan_events`: **1-to-many** (append-only timeline)
 - `items` ↔ `users` (custodians) via `item_custodians`: **many-to-many**
+- `loans` → `alert_dismissals`: **1-to-0..1** (optional per-loan dismissal record)
 
 ---
 
@@ -79,7 +85,10 @@
 | Immutable `loan_events` | **DB** (`forbid_mutation` trigger; app owner can still bypass unless `app_rw` role is added) | Guarantees append-only audit trail |
 | State machine transitions & readable reasons | **App + DB** (`loan_rules.py` + conditional `UPDATE ... WHERE status IN ...`) | App produces human-readable errors; conditional `UPDATE` guarantees atomicity |
 | Custodian must have `role = 'librarian'` | **App** (`services/items.py` → `422`) | Cross-table role check without heavy triggers |
-| Member scoping & borrower identity privacy | **App** (server-side filters & conflict error formatting) | Context-dependent authorization |
+| Idempotent alert dismissal (`ON CONFLICT DO NOTHING`) | **App + DB** (`alert_dismissals.loan_id` PK + `services/alerts.py`) | Double-click / concurrent dismiss never raises `500` |
+| Overdue-only dismissal & member visibility scoping | **App** (`services/alerts.py`, `services/loans.py`) | Context-dependent workflow and privacy rules |
+
+> **Security hardening note:** Because the `app_rw` least-privilege Postgres role split was cut to fit the 12-hour budget, the application runtime connects as the schema owner, which can technically bypass `forbid_mutation()` triggers via SQL DDL; splitting `app_rw` (`SELECT, INSERT` only on `loan_events`) is a straightforward next hardening step.
 
 ---
 
@@ -87,4 +96,7 @@
 **None intentionally** (`loans.status` is maintained transactionally alongside `loan_events` rather than replaying events on every read, avoiding full event sourcing). `items.current_loan_id` was rejected to avoid stale-pointer bugs.
 
 ## What Breaks First at 100× Data
-*(To be finalized in Block 3.7 alongside Day 3 search, bulk, and dashboard queries: exact `COUNT(*)` totals, cross-table `ILIKE` search, live dashboard aggregates, unbounded `loan_events`, and deep `OFFSET` pagination.)*
+1. **Cross-table `ILIKE` search in `GET /api/loans`:** Combining `Item.title`, `Item.code`, `User.name`, and `User.email` inside `OR` forces Postgres away from single-table `pg_trgm` GIN indexes into sequential/hash joins as loans grow into millions. Fix: materialize a maintained `tsvector` or split item vs borrower search.
+2. **Exact `COUNT(*)` + deep `OFFSET` pagination (`list_items`, `list_loans`):** `OFFSET` scans and discards `N` rows per page, and exact `COUNT(*)` slows down under wide filters. Fix: keyset/cursor pagination and capped/estimated totals.
+3. **Live dashboard aggregates & custodian join (`get_dashboard`):** Full-table `GROUP BY` scans over `loans` joined to `item_custodians` and `date_trunc('week', ...)` run on every `/` load. Fix: partial covering index on `(closed_at) WHERE status = 'returned'` or short-lived summary caching.
+4. **Unbounded `loan_events` & `sessions` growth:** `loan_events` grows indefinitely by design and `sessions` retains expired rows without a cleanup job; partitioning old `loan_events` or pruning expired sessions handles long-term growth.

@@ -34,3 +34,13 @@
 ## 7. Archiving Refuses Open Loans & `due_date >= today`
 - **Chose:** Refuse archiving any item that has an open loan (`requested` or `issued`, returning `409`), and require `due_date >= today` when issuing or direct-issuing a loan (`422`).
 - **Why:** Prevents archiving an item out from under an active/pending loan and prevents creating an already-overdue loan on day zero. (Borrowers on direct issue can be any existing user, labeled with role in the UI.)
+
+## 8. Savepoint-Isolated Bulk Return & Formula-Safe Text CSV Export
+- **Brief quote:** *"report per loan what succeeded and what was rejected, such as a loan that was already returned. Separately, export every item currently out on loan, with its borrower and due date, as a CSV file."* (`brief.md`, Goal 7)
+- **Chose:** Run `POST /api/loans/bulk-return` inside one outer transaction with `db.begin_nested()` savepoints per deduplicated `loan_id` (capped at 200), and sanitize spreadsheet formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) with a leading `'` strictly on text columns in `GET /api/loans/export.csv` (keeping `loan_id` numeric).
+- **Rejected:** Rolling back the whole batch on one invalid ID, issuing 200 separate transactions, or wrapping numeric IDs/numbers in quotes/apostrophes.
+
+## 9. Per-Loan Alert Dismissals (`alert_dismissals` Keyed by `loan_id`)
+- **Brief quote:** *"A librarian can dismiss the alert for that loan. If the item is later issued again and becomes overdue on the new loan, the alert returns."* (`brief.md`, Goal 10)
+- **Chose:** Store dismissals in `alert_dismissals(loan_id PK)` with `ON CONFLICT DO NOTHING` rather than an `items.alert_dismissed_at` flag or mutating `loans`.
+- **Why:** Keying by `loan_id` makes re-alerting automatic on any future loan for the same item, and `ON CONFLICT DO NOTHING` prevents double-click `500` errors without needing extra lock rows.

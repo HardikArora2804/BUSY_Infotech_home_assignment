@@ -57,3 +57,17 @@
   1. Kept `domain/loan_rules.py` free of circular imports with `models.py` by defining `loan_status_enum` / `loan_event_type_enum` explicitly in `models.py`.
   2. Isolated `test_concurrent_requests_only_one_open_loan_survives` in an ephemeral database (`asset_lending_conc_test`) created and dropped around that test so committed concurrency rows never pollute rollback-per-test counts on Day 3.
   3. Verified `POST /api/items/{id}/found` works with no JSON body (`body: LoanActionNoteRequest | None = None`) as called by `CataloguePage`.
+
+---
+
+## Day 3 Execution (Blocks 3.1–3.7)
+
+### 10. Server-Side Loan List, CSV Import & Savepoint Bulk Return/Export (Blocks 3.1–3.3)
+- **What was built:** `GET /api/loans` with `:today`-bound `overdue` filter, `CASE`-ranked status sorting, `NULLS LAST` due-date sorting, escaped `ILIKE` search, and forced member scoping; `LoansPage` with URL-synced `useSearchParams` filters + checkboxes; `domain/csv_rows.py` + `POST /api/items/import` + `samples/*.csv` + `ImportPage`; `POST /api/loans/bulk-return` (deduped savepoints) + `GET /api/loans/export.csv` (formula-safe text sanitizer).
+- **What broke & was fixed:** `test_loans_list.py` initially called `fixed_clock.advance(days=1)` even though `conftest.py`'s `FixedClock` exposes `.set(datetime)`; updated the tests to `fixed_clock.set(...)` without altering shared test fixtures.
+
+### 11. Dashboard, Overdue Alerts, Realistic Seed & Final Review (Blocks 3.4–3.7)
+- **What was built:** `GET /api/dashboard` (local-timezone Monday `returned_this_week`, 8-week `date_trunc('week', closed_at, :tz)` series with Python-filled zero weeks, custodian × status table, member scoping) + `HomePage`; migration `0004_alert_dismissals` + `GET /api/alerts`, `GET /api/alerts/count`, `POST /api/alerts/{loan_id}/dismiss` (`ON CONFLICT DO NOTHING`) + `AlertsPage` & polling nav badge; `seed.py` v2 generating 50 items and 8 weeks of realistic service-layer history with `--reset`.
+- **What went wrong & was fixed:**
+  1. First `test_dashboard.py` run failed on PostgreSQL 16 with `DatatypeMismatch: CASE types loan_status and character varying cannot be matched` in `_effective_status_expr`; fixed via `else_=cast(Loan.status, Text)`.
+  2. Advancing `FixedClock` 20 days forward in `test_dashboard.py` expired the 7-day `session_id` cookie (`401`), confirming session expiry respects the injected clock; added re-login after the time jump.
