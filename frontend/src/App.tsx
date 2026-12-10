@@ -5,6 +5,7 @@ import { RequireAuth, RequireRole } from "./auth/RequireAuth";
 import { AppLayout } from "./components/AppLayout";
 import { CataloguePage } from "./pages/CataloguePage";
 import { HomePage } from "./pages/HomePage";
+import { ImportPage } from "./pages/ImportPage";
 import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoanDetailPage } from "./pages/LoanDetailPage";
 import { LoansPage } from "./pages/LoansPage";
@@ -41,7 +42,7 @@ export function App() {
               <Route element={<RequireRole role="librarian" />}>
                 <Route path="/custodian-items" element={<CataloguePage myCustodianOnly />} />
                 <Route path="/alerts" element={<ComingSoon title="Overdue alerts" />} />
-                <Route path="/import" element={<ComingSoon title="Import CSV" />} />
+                <Route path="/import" element={<ImportPage />} />
               </Route>
             </Route>
           </Route>
