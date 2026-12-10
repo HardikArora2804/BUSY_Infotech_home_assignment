@@ -1,22 +1,26 @@
 import {
   Anchor,
+  Badge,
   Button,
   Card,
   Center,
   Checkbox,
   Group,
   Loader,
+  Modal,
   Pagination,
   Select,
   Stack,
   Table,
   Text,
   TextInput,
+  Textarea,
   Title,
   UnstyledButton,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { useQuery } from "@tanstack/react-query";
+import { notifications } from "@mantine/notifications";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiClient } from "../api/client";
@@ -30,6 +34,7 @@ import {
 
 type LoanSortField = components["schemas"]["LoanSortField"];
 type SortDir = components["schemas"]["SortDir"];
+type BulkReturnReport = components["schemas"]["BulkReturnReportOut"];
 
 const VALID_SORTS: readonly LoanSortField[] = ["requested_at", "due_date", "status"];
 const VALID_STATUSES: readonly EffectiveLoanStatus[] = [
@@ -50,6 +55,7 @@ function parsePositiveInt(raw: string | null): number | null {
 export function LoansPage() {
   const { data: user } = useMe();
   const isLibrarian = user?.role === "librarian";
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const urlQ = searchParams.get("q") ?? "";
@@ -73,6 +79,10 @@ export function LoansPage() {
   const [searchInput, setSearchInput] = useState(urlQ);
   const [debouncedSearch] = useDebouncedValue(searchInput, 300);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [bulkNote, setBulkNote] = useState("");
+  const [bulkReport, setBulkReport] = useState<BulkReturnReport | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     setSearchInput(urlQ);
@@ -206,27 +216,101 @@ export function LoansPage() {
     urlQ || statusFilter || itemIdFilter || borrowerIdFilter || sortField !== "requested_at",
   );
 
+  const bulkReturnMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await apiClient.POST("/api/loans/bulk-return", {
+        body: {
+          loan_ids: selectedIds,
+          note: bulkNote.trim() || null,
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractErrorMessage(error, "Bulk return failed"));
+      }
+      return data;
+    },
+    onSuccess: (report) => {
+      setBulkReport(report);
+      setBulkModalOpen(false);
+      setBulkNote("");
+      setSelectedIds([]);
+      queryClient.invalidateQueries({ queryKey: ["loans"] });
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["alerts-count"] });
+      notifications.show({
+        color: report.failed_count === 0 ? "green" : "yellow",
+        title: "Bulk return processed",
+        message: `${report.succeeded_count} returned, ${report.failed_count} failed.`,
+      });
+    },
+    onError: (err: Error) => {
+      notifications.show({ color: "red", title: "Bulk return failed", message: err.message });
+    },
+  });
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const resp = await fetch("/api/loans/export.csv", { credentials: "same-origin" });
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => null);
+        throw new Error(extractErrorMessage(errBody, "Failed to export loans CSV"));
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "loans-out.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notifications.show({
+        color: "red",
+        title: "Export failed",
+        message: err instanceof Error ? err.message : "Failed to export loans CSV",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-end">
+      <Group justify="space-between" align="flex-end" wrap="wrap">
         <div>
           <Title order={2}>{isLibrarian ? "All loans" : "My loans"}</Title>
           <Text size="sm" c="dimmed">
             Server-side search, status filtering, sorting, and pagination.
           </Text>
         </div>
-        {hasFilters && (
-          <Button
-            variant="subtle"
-            size="xs"
-            onClick={() => {
-              setSearchInput("");
-              setSearchParams(new URLSearchParams(), { replace: true });
-            }}
-          >
-            Clear filters
-          </Button>
-        )}
+        <Group gap="xs">
+          {hasFilters && (
+            <Button
+              variant="subtle"
+              size="xs"
+              onClick={() => {
+                setSearchInput("");
+                setSearchParams(new URLSearchParams(), { replace: true });
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+          {isLibrarian && (
+            <Button
+              variant="default"
+              size="sm"
+              loading={exporting}
+              onClick={handleExportCsv}
+            >
+              Export currently out CSV
+            </Button>
+          )}
+        </Group>
       </Group>
 
       <Card withBorder radius="md" p="md">
@@ -293,9 +377,23 @@ export function LoansPage() {
               : `Showing ${startRow}–${endRow} of ${total}`}
           </Text>
           {isLibrarian && selectedIds.length > 0 && (
-            <Text size="sm" fw={500}>
-              {selectedIds.length} selected
-            </Text>
+            <Group gap="xs">
+              <Text size="sm" fw={500}>
+                {selectedIds.length} selected
+              </Text>
+              <Button
+                size="xs"
+                onClick={() => {
+                  setBulkReport(null);
+                  setBulkModalOpen(true);
+                }}
+              >
+                Bulk return selected
+              </Button>
+              <Button variant="subtle" size="xs" onClick={() => setSelectedIds([])}>
+                Clear selection
+              </Button>
+            </Group>
           )}
         </Group>
 
@@ -397,6 +495,81 @@ export function LoansPage() {
           </Group>
         )}
       </Card>
+
+      {bulkReport && (
+        <Card withBorder radius="md" p="md">
+          <Group justify="space-between" mb="sm">
+            <Group gap="xs">
+              <Title order={4}>Bulk return results</Title>
+              <Badge color="green" variant="light">
+                {bulkReport.succeeded_count} returned
+              </Badge>
+              <Badge color={bulkReport.failed_count > 0 ? "red" : "gray"} variant="light">
+                {bulkReport.failed_count} failed
+              </Badge>
+            </Group>
+            <Button variant="subtle" size="xs" onClick={() => setBulkReport(null)}>
+              Dismiss report
+            </Button>
+          </Group>
+          <Table striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th w={110}>Loan ID</Table.Th>
+                <Table.Th w={110}>Result</Table.Th>
+                <Table.Th>Message</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {bulkReport.results.map((res) => (
+                <Table.Tr key={res.loan_id}>
+                  <Table.Td>
+                    <Anchor component={Link} to={`/loans/${res.loan_id}`}>
+                      #{res.loan_id}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td>
+                    <Badge color={res.ok ? "green" : "red"} variant="light">
+                      {res.ok ? "Returned" : "Rejected"}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td>{res.message}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Card>
+      )}
+
+      <Modal
+        opened={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        title={`Bulk return ${selectedIds.length} loan(s)`}
+      >
+        <Stack gap="sm">
+          <Text size="sm" c="dimmed">
+            Each loan is processed independently so any already-returned or non-issued loan will be
+            reported without rolling back the valid returns.
+          </Text>
+          <Textarea
+            label="Optional return note"
+            placeholder="Recorded on each returned loan timeline"
+            value={bulkNote}
+            onChange={(e) => setBulkNote(e.currentTarget.value)}
+          />
+          <Group justify="flex-end">
+            <Button variant="subtle" onClick={() => setBulkModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              loading={bulkReturnMutation.isPending}
+              onClick={() => bulkReturnMutation.mutate()}
+            >
+              Confirm bulk return
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Stack>
   );
 }
