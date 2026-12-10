@@ -27,6 +27,21 @@
         "title": "AvailabilityStatus",
         "type": "string"
       },
+      "Body_import_items_route_api_items_import_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_items_route_api_items_import_post",
+        "type": "object"
+      },
       "CreateLoanRequest": {
         "properties": {
           "borrower_id": {
@@ -121,6 +136,37 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImportRowResultOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "line",
+          "code",
+          "ok",
+          "errors"
+        ],
+        "title": "ImportRowResultOut",
         "type": "object"
       },
       "IssueLoanRequest": {
@@ -262,6 +308,37 @@
           "loans"
         ],
         "title": "ItemDetailOut",
+        "type": "object"
+      },
+      "ItemImportReportOut": {
+        "properties": {
+          "error_count": {
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "imported_count": {
+            "title": "Imported Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "total_rows": {
+            "title": "Total Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_rows",
+          "imported_count",
+          "error_count",
+          "results"
+        ],
+        "title": "ItemImportReportOut",
         "type": "object"
       },
       "ItemListOut": {
@@ -1345,6 +1422,65 @@
           }
         },
         "summary": "Create Item Route",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/import": {
+      "post": {
+        "operationId": "import_items_route_api_items_import_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_items_route_api_items_import_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemImportReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Items Route",
         "tags": [
           "items"
         ]

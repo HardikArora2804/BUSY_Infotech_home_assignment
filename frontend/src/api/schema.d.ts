@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Items Route */
+        post: operations["import_items_route_api_items_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}": {
         parameters: {
             query?: never;
@@ -361,6 +378,14 @@ export interface components {
          * @enum {string}
          */
         AvailabilityStatus: "available" | "requested" | "out" | "overdue" | "missing";
+        /** Body_import_items_route_api_items_import_post */
+        Body_import_items_route_api_items_import_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** CreateLoanRequest */
         CreateLoanRequest: {
             /** Borrower Id */
@@ -390,6 +415,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImportRowResultOut */
+        ImportRowResultOut: {
+            /** Code */
+            code: string;
+            /** Errors */
+            errors: string[];
+            /** Line */
+            line: number;
+            /** Ok */
+            ok: boolean;
         };
         /** IssueLoanRequest */
         IssueLoanRequest: {
@@ -439,6 +475,17 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ItemImportReportOut */
+        ItemImportReportOut: {
+            /** Error Count */
+            error_count: number;
+            /** Imported Count */
+            imported_count: number;
+            /** Results */
+            results: components["schemas"]["ImportRowResultOut"][];
+            /** Total Rows */
+            total_rows: number;
         };
         /** ItemListOut */
         ItemListOut: {
@@ -861,6 +908,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_items_route_api_items_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_items_route_api_items_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemImportReportOut"];
                 };
             };
             /** @description Validation Error */
