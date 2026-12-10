@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy.orm import Session
 
-from app.auth.deps import current_user, require_librarian
+from app.auth.deps import current_user
 from app.auth.rate_limit import get_client_ip, login_rate_limiter
 from app.auth.sessions import (
     SESSION_COOKIE_NAME,
@@ -25,7 +25,7 @@ def login(
     body: LoginRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> UserOut:
     now = clock.now()
@@ -56,7 +56,7 @@ def login(
 def logout(
     response: Response,
     session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     if session_id:
         delete_session(db, session_id)
@@ -67,8 +67,3 @@ def logout(
 @router.get("/api/auth/me", response_model=UserOut)
 def me(user: User = Depends(current_user)) -> UserOut:
     return UserOut.model_validate(user)
-
-
-@router.get("/api/librarian-check")
-def librarian_check(user: User = Depends(require_librarian)) -> dict[str, str | int]:
-    return {"status": "ok", "user_id": user.id}

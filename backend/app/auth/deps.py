@@ -10,7 +10,7 @@ from app.models import User, UserRole
 
 def current_user(
     session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> User:
     if not session_id:

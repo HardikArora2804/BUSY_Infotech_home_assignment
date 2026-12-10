@@ -66,7 +66,8 @@ def _raise_open_loan_conflict(db: Session, item: Item, actor: User) -> None:
 
 
 def _ensure_item_borrowable(db: Session, item_id: int, actor: User) -> Item:
-    item = db.get(Item, item_id)
+    # Lock the item row so concurrent archive / lost updates cannot race with request or issue.
+    item = db.scalar(select(Item).where(Item.id == item_id).with_for_update())
     if item is None:
         raise DomainError("ITEM_NOT_FOUND", "Item not found.", http_status=404)
     if item.archived_at is not None:
@@ -313,6 +314,8 @@ def _apply_conditional_transition(
         action=action,
     )
     expected = [s.value for s in spec.from_statuses]
+    if action == LoanAction.ISSUE:
+        _ensure_item_borrowable(db, loan.item_id, actor)
 
     updated_id = db.scalar(
         update(Loan)
@@ -654,18 +657,24 @@ def bulk_return_loans(
             http_status=422,
         )
 
-    results: list[BulkReturnItemOut] = []
+    results_by_id: dict[int, BulkReturnItemOut] = {}
     succeeded = 0
-    for loan_id in deduped_ids:
+    # Acquire loan locks in ascending ID order so overlapping batches cannot deadlock.
+    for loan_id in sorted(deduped_ids):
         try:
             with db.begin_nested():
                 return_loan(db, actor, now, today, loan_id, note=note)
             succeeded += 1
-            results.append(BulkReturnItemOut(loan_id=loan_id, ok=True, message="Returned."))
+            results_by_id[loan_id] = BulkReturnItemOut(
+                loan_id=loan_id,
+                ok=True,
+                message="Returned.",
+            )
         except DomainError as exc:
             msg = "not found" if exc.code == "LOAN_NOT_FOUND" else exc.message
-            results.append(BulkReturnItemOut(loan_id=loan_id, ok=False, message=msg))
+            results_by_id[loan_id] = BulkReturnItemOut(loan_id=loan_id, ok=False, message=msg)
 
+    results = [results_by_id[loan_id] for loan_id in deduped_ids]
     return BulkReturnReportOut(
         total=len(results),
         succeeded_count=succeeded,

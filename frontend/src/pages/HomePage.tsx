@@ -165,9 +165,20 @@ export function HomePage() {
                   return (
                     <Stack key={entry.status} gap={4}>
                       <Group justify="space-between">
-                        <Anchor component={Link} to={`/loans?status=${entry.status}`} size="sm">
-                          <LoanStatusBadge status={entry.status} />
-                        </Anchor>
+                        <Group gap="xs">
+                          {entry.status === "issued" ? (
+                            <>
+                              <LoanStatusBadge status={entry.status} />
+                              <Text size="xs" c="dimmed">
+                                (on time)
+                              </Text>
+                            </>
+                          ) : (
+                            <Anchor component={Link} to={`/loans?status=${entry.status}`} size="sm">
+                              <LoanStatusBadge status={entry.status} />
+                            </Anchor>
+                          )}
+                        </Group>
                         <Text size="sm" fw={600}>
                           {entry.count}
                         </Text>
@@ -187,34 +198,39 @@ export function HomePage() {
                     Week starting Monday
                   </Text>
                 </Group>
-                <Group align="flex-end" justify="space-between" gap="xs" h={180} pt="md">
+                <Group align="flex-end" justify="space-between" gap="xs" pt="md">
                   {dash.returns_by_week.map((pt) => {
-                    const heightPct =
+                    const barHeightPx =
                       pt.returned_count === 0
                         ? 4
-                        : Math.max(12, Math.round((pt.returned_count / maxWeeklyReturns) * 100));
+                        : Math.max(8, Math.round((pt.returned_count / maxWeeklyReturns) * 120));
                     return (
-                      <Stack
-                        key={pt.week_start}
-                        align="center"
-                        gap={4}
-                        style={{ flex: 1, height: "100%", justifyContent: "flex-end" }}
-                      >
+                      <Stack key={pt.week_start} align="center" gap={6} style={{ flex: 1 }}>
                         <Text size="xs" fw={600}>
                           {pt.returned_count}
                         </Text>
                         <Box
-                          w="75%"
+                          h={120}
+                          w="100%"
                           style={{
-                            height: `${heightPct}%`,
-                            backgroundColor:
-                              pt.returned_count > 0
-                                ? "var(--mantine-color-teal-6)"
-                                : "var(--mantine-color-gray-3)",
-                            borderRadius: "4px 4px 0 0",
+                            display: "flex",
+                            alignItems: "flex-end",
+                            justifyContent: "center",
                           }}
-                          title={`${pt.week_start}: ${pt.returned_count} returned`}
-                        />
+                        >
+                          <Box
+                            w="75%"
+                            style={{
+                              height: `${barHeightPx}px`,
+                              backgroundColor:
+                                pt.returned_count > 0
+                                  ? "var(--mantine-color-teal-6)"
+                                  : "var(--mantine-color-gray-3)",
+                              borderRadius: "4px 4px 0 0",
+                            }}
+                            title={`${pt.week_start}: ${pt.returned_count} returned`}
+                          />
+                        </Box>
                         <Text size="xs" c="dimmed" ta="center" lh={1.1}>
                           {formatWeekLabel(pt.week_start)}
                         </Text>

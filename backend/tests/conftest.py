@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.auth.passwords import hash_password
@@ -19,6 +20,7 @@ from app.main import app
 from app.models import User, UserRole
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+_LOCAL_DB_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres", "db"})
 
 
 class FixedClock:
@@ -42,6 +44,12 @@ def _test_database_url() -> str:
 @pytest.fixture(scope="session")
 def db_engine() -> Iterator[Engine]:
     url = _test_database_url()
+    parsed_host = make_url(url).host
+    if parsed_host not in _LOCAL_DB_HOSTS:
+        raise RuntimeError(
+            f"Refusing to run destructive test fixture against non-local host {parsed_host!r}. "
+            "Unset DATABASE_URL / TEST_DATABASE_URL or point it at local Docker Postgres."
+        )
     os.environ["DATABASE_URL"] = url
     get_settings.cache_clear()
 

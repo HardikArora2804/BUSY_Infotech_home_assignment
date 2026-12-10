@@ -1,4 +1,5 @@
-import { AppShell, Badge, Button, Group, NavLink, Stack, Text, Title } from "@mantine/core";
+import { AppShell, Badge, Burger, Button, Group, NavLink, Stack, Text, Title } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { apiClient } from "../api/client";
@@ -9,6 +10,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { data: user } = useMe();
   const logout = useLogout();
+  const [mobileOpened, { toggle, close }] = useDisclosure(false);
 
   const isLibrarian = user?.role === "librarian";
 
@@ -28,6 +30,7 @@ export function AppLayout() {
   const alertCount = alertCountQuery.data?.count ?? 0;
 
   const handleLogout = () => {
+    close();
     navigate("/login", { replace: true, state: { signedOut: true } });
     logout.mutate();
   };
@@ -35,18 +38,29 @@ export function AppLayout() {
   return (
     <AppShell
       header={{ height: 56 }}
-      navbar={{ width: 240, breakpoint: "sm" }}
+      navbar={{ width: 240, breakpoint: "sm", collapsed: { mobile: !mobileOpened } }}
       padding="md"
     >
       <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Title order={4}>Asset Lending</Title>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
+            <Burger
+              opened={mobileOpened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label="Toggle navigation"
+            />
+            <Title order={4} style={{ whiteSpace: "nowrap" }}>
+              Asset Lending
+            </Title>
+          </Group>
           {user && (
-            <Group gap="sm">
-              <Text size="sm" fw={500}>
+            <Group gap="xs" wrap="nowrap">
+              <Text size="sm" fw={500} visibleFrom="xs" truncate>
                 {user.name}
               </Text>
-              <Badge color={isLibrarian ? "blue" : "teal"} variant="light">
+              <Badge color={isLibrarian ? "blue" : "teal"} variant="light" visibleFrom="sm">
                 {user.role}
               </Badge>
               <Button
@@ -69,18 +83,21 @@ export function AppLayout() {
             to="/"
             label="Dashboard"
             active={location.pathname === "/"}
+            onClick={close}
           />
           <NavLink
             component={Link}
             to="/items"
             label="Catalogue"
             active={location.pathname.startsWith("/items")}
+            onClick={close}
           />
           <NavLink
             component={Link}
             to="/loans"
             label={isLibrarian ? "All loans" : "My loans"}
             active={location.pathname.startsWith("/loans")}
+            onClick={close}
           />
 
           {isLibrarian && (
@@ -90,12 +107,14 @@ export function AppLayout() {
                 to="/custodian-items"
                 label="My custodian items"
                 active={location.pathname === "/custodian-items"}
+                onClick={close}
               />
               <NavLink
                 component={Link}
                 to="/alerts"
                 label="Overdue alerts"
                 active={location.pathname === "/alerts"}
+                onClick={close}
                 rightSection={
                   alertCount > 0 ? (
                     <Badge size="xs" color="red" variant="filled">
@@ -109,6 +128,7 @@ export function AppLayout() {
                 to="/import"
                 label="Import CSV"
                 active={location.pathname === "/import"}
+                onClick={close}
               />
             </>
           )}

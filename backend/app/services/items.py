@@ -242,19 +242,19 @@ def update_item(
     category: str | None = None,
 ) -> ItemDetailOut:
     item = _get_item_for_librarian(db, item_id)
-    if code is not None:
-        item.code = code
-    if title is not None:
-        item.title = title
-    if category is not None:
-        item.category = category
-    item.updated_at = now
-
+    target_code = code if code is not None else item.code
     try:
         with db.begin_nested():
+            if code is not None:
+                item.code = code
+            if title is not None:
+                item.title = title
+            if category is not None:
+                item.category = category
+            item.updated_at = now
             db.flush()
     except IntegrityError as exc:
-        _raise_if_duplicate_code(exc, item.code)
+        _raise_if_duplicate_code(exc, target_code)
 
     return get_item(db, actor, today, item.id)
 
@@ -266,7 +266,9 @@ def archive_item(
     today: date,
     item_id: int,
 ) -> ItemDetailOut:
-    item = _get_item_for_librarian(db, item_id)
+    item = db.scalar(select(Item).where(Item.id == item_id).with_for_update())
+    if item is None:
+        raise DomainError("ITEM_NOT_FOUND", "Item not found.", http_status=404)
     if item.archived_at is not None:
         raise DomainError(
             "ITEM_ALREADY_ARCHIVED",

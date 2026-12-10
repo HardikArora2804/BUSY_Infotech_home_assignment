@@ -9,7 +9,7 @@ Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so
 ## Session Estimates vs Actuals
 | Block | Scope | Estimate | Actual | Notes |
 |---|---|---|---|---|
-| 1.1 | Repo, ignore files, initial docs & review trail | 25 min | 25 min | 2 commits (`day1-start`, `0a8267d`, `8e3a9be`) |
+| 1.1 | Repo, ignore files, initial docs & review trail | 25 min | 25 min | 2 commits (`0a8267d`, `8e3a9be`) |
 | 1.2 | Backend skeleton, local Postgres, test harness, CI | 43 min | 48 min | 2 commits (`71e8961`, `4310862`); fixed `alembic.ini` `qualname` |
 | 1.3 | Frontend skeleton, OpenAPI codegen, CI typecheck | 29 min | 47 min | 1 commit (`c8a12e4`); first `npm install` + build verification |
 | 1.4 | Auth, hashed sessions, CSRF, role checks & UI | 66 min | 66 min | 2 commits (`9fb3086`, `3311a24`); fixed `get_db()` unit-of-work autobegin |
@@ -18,13 +18,14 @@ Built as a **3 days × 4 hours (12h total)** plan instead of 6 × 2h sessions so
 | 2.1 | Items, custodians, availability, search | 46 min | 48 min | 2 commits (`c5891ee`, `f0e2da7`); added `GET /api/users?role=` |
 | 2.2 | Loan state machine, DB constraints, services, tests, UI | 172 min | ~180 min active | 5 commits (`65eebec`–`0aff0ed`); isolated concurrency DB test (`100 passed`) |
 | 2.3 | Day 2 docs + review loop + buffer | 21 min | ~21 min | Verified `found` without body, `day-2.md`, `schema.md`, `decisions.md` |
-| 3.1 | Server-side loan list (search/filter/sort/paginate) | 47 min | ~50 min active | 2 commits (`c11a37a`, `7712618`); URL-synced filters + `LoansPage` |
-| 3.2 | CSV item import + per-row report + samples | 37 min | ~35 min active | 2 commits (`2d1b894`, `f31cb3a`); `samples/*.csv` + `ImportPage` |
-| 3.3 | Bulk return (savepoints) + CSV export | 43 min | ~40 min active | 2 commits (`03a5818`, `4143385`); formula-safe export + per-loan results |
-| 3.4 | Dashboard counts, breakdowns, 8-week chart | 48 min | ~45 min active | 2 commits (`b983d90`, `2dd5f32`); fixed Postgres `CASE` enum-to-`Text` cast |
-| 3.5 | Overdue alerts + dismiss + re-alert test | 39 min | ~35 min active | 2 commits (`0406ff7`, `baa37c5`); migration `0004` + nav badge polling |
-| 3.6 | Realistic clock-seeded demo data | 17 min | ~15 min | 1 commit (`537ff21`); 50 items, 11 users, 8-week history via services |
-| 3.7 | Day 3 review loop, final docs, submission | 11 min | ~15 min | All 10 goals verified (`111 passed`); Day 3 review + final docs |
+| 3.1 | Server-side loan list (search/filter/sort/paginate) | 47 min | ~50 min active | 2 commits (`c11a37a`, `7712618`) |
+| 3.2 | CSV item import + per-row report + samples | 37 min | ~40 min active | 2 commits (`2d1b894`, `f31cb3a`) |
+| 3.3 | Bulk return (savepoints) + CSV export | 43 min | ~40 min active | 2 commits (`03a5818`, `4143385`) |
+| 3.4 | Dashboard counts, breakdowns, 8-week chart | 48 min | ~45 min active | 2 commits (`b983d90`, `2dd5f32`); fixed Postgres `CASE` enum cast |
+| 3.5 | Overdue alerts + dismiss + re-alert test | 39 min | ~4 min (continuous) | 2 commits (`0406ff7` at 17:22, `baa37c5` at 17:24; timer disabled to wrap up fast) |
+| 3.6 | Realistic clock-seeded demo data | 17 min | ~2 min (continuous) | 1 commit (`537ff21` at 17:27); seeded 50 items, 11 users via services |
+| 3.7 | Day 3 review loop, final docs, submission | 11 min | ~3 min (continuous) | 1 commit (`4c28561` at 17:29); Day 3 review + final docs |
+| 3.8 | Pre-submission audit fixes (mobile, commit scope, CSV, locks) | — | ~25 min | Fixed 13 review findings (Burger nav, `scope="function"`, `update_item` 409, CSV/lock/validation fixes) |
 
 ## What Was Cut When Short
 - All 10 required brief goals, core safeguards, and tests shipped in full without cuts.

@@ -2412,66 +2412,6 @@
         ]
       }
     },
-    "/api/librarian-check": {
-      "get": {
-        "operationId": "librarian_check_api_librarian_check_get",
-        "parameters": [
-          {
-            "in": "cookie",
-            "name": "session_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Session Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "integer"
-                      }
-                    ]
-                  },
-                  "title": "Response Librarian Check Api Librarian Check Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Librarian Check",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/api/loans": {
       "get": {
         "operationId": "list_loans_route_api_loans_get",

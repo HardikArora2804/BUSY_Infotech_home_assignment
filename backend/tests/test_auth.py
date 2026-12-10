@@ -107,7 +107,7 @@ def test_member_forbidden_on_librarian_endpoint(
         headers=CSRF,
     )
     assert login_member.status_code == 200
-    assert client.get("/api/librarian-check").status_code == 403
+    assert client.get("/api/users").status_code == 403
 
     login_lib = client.post(
         "/api/auth/login",
@@ -115,7 +115,7 @@ def test_member_forbidden_on_librarian_endpoint(
         headers=CSRF,
     )
     assert login_lib.status_code == 200
-    assert client.get("/api/librarian-check").status_code == 200
+    assert client.get("/api/users").status_code == 200
 
 
 def test_post_without_csrf_header_returns_403(client: TestClient) -> None:

@@ -28,7 +28,7 @@ router = APIRouter(tags=["loans"])
 @router.get("/api/loans/export.csv")
 def export_loans_csv_route(
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> Response:
     today = today_local(clock.now(), get_settings().tz)
@@ -44,7 +44,7 @@ def export_loans_csv_route(
 def bulk_return_route(
     body: BulkReturnRequest,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> BulkReturnReportOut:
     now = clock.now()
@@ -70,7 +70,7 @@ def list_loans_route(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanListOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -93,7 +93,7 @@ def list_loans_route(
 def create_loan_route(
     body: CreateLoanRequest,
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()
@@ -122,7 +122,7 @@ def create_loan_route(
 def get_loan_route(
     loan_id: int,
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -134,7 +134,7 @@ def issue_loan_route(
     loan_id: int,
     body: IssueLoanRequest,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()
@@ -155,7 +155,7 @@ def return_loan_route(
     loan_id: int,
     body: LoanActionNoteRequest | None = None,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()
@@ -175,7 +175,7 @@ def mark_lost_route(
     loan_id: int,
     body: LoanActionNoteRequest | None = None,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()
@@ -195,7 +195,7 @@ def cancel_loan_route(
     loan_id: int,
     body: LoanActionNoteRequest | None = None,
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()
@@ -215,7 +215,7 @@ def add_note_route(
     loan_id: int,
     body: AddNoteRequest,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> LoanDetailOut:
     now = clock.now()

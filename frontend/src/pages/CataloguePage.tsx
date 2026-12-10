@@ -1,4 +1,5 @@
 import {
+  Alert,
   Anchor,
   Badge,
   Button,
@@ -253,6 +254,10 @@ export function CataloguePage({ myCustodianOnly = false }: { myCustodianOnly?: b
           <Center py="xl">
             <Loader />
           </Center>
+        ) : itemsQuery.isError ? (
+          <Alert color="red" m="md" title="Could not load items">
+            {(itemsQuery.error as Error).message}
+          </Alert>
         ) : !data || data.rows.length === 0 ? (
           <Center py="xl">
             <Text size="sm" c="dimmed">

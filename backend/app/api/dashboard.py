@@ -15,7 +15,7 @@ router = APIRouter(tags=["dashboard"])
 @router.get("/api/dashboard", response_model=DashboardOut)
 def get_dashboard_route(
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> DashboardOut:
     now = clock.now()

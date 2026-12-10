@@ -25,7 +25,7 @@ Neon PostgreSQL 16 (ap-southeast-1, Singapore)
 ## How They Talk to Each Other
 - **Typed contract:** `backend/scripts/dump_openapi.py` emits `backend/openapi.json` directly from `app.openapi()` without connecting to Postgres, and `openapi-typescript` generates `frontend/src/api/schema.d.ts` consumed by `frontend/src/api/client.ts`.
 - **Auth & CSRF:** `POST /api/auth/login` verifies Argon2id hashes, stores a SHA-256 digest of a 32-byte random token in `sessions`, and sets an `HttpOnly; SameSite=Lax` cookie (`Secure` in `ENV=prod`). Middleware in `app/auth/csrf.py` requires `X-Requested-With: fetch` on all `POST`/`PUT`/`PATCH`/`DELETE` requests.
-- **Unit of work & errors:** `get_db()` opens `with Session(...) as session, session.begin():` per request so services never call `commit()`; only `bulk_return_loans` and duplicate-code/open-loan handlers use inner savepoints (`db.begin_nested()`). `DomainError(code, message, http_status)` renders structured `{code, message}` JSON responses displayed directly by the UI.
+- **Unit of work & errors:** `Depends(get_db, scope="function")` opens and commits `with Session(...) as session, session.begin():` before sending the HTTP response; services never call `commit()`, and only `bulk_return_loans` and duplicate-code/open-loan handlers use inner savepoints (`db.begin_nested()`). Both `DomainError` and FastAPI `RequestValidationError` map uniformly to structured `{code, message}` JSON responses displayed directly by the UI.
 
 ## Representative Request Path End-to-End: Librarian Returns Loan `#42`
 
@@ -33,7 +33,7 @@ Neon PostgreSQL 16 (ap-southeast-1, Singapore)
 2. **Typed client (`frontend/src/api/client.ts`):** `openapi-fetch` sends `POST /api/loans/42/return` with same-origin cookies and header `X-Requested-With: fetch`.
 3. **Middleware (`backend/app/auth/csrf.py`):** Confirms `X-Requested-With: fetch` is present on the mutating request.
 4. **Dependencies (`backend/app/auth/deps.py`, `backend/app/db.py`, `backend/app/clock.py`):**
-   - `get_db()` opens the request transaction (`session.begin()`).
+   - `Depends(get_db, scope="function")` opens the request transaction (`session.begin()`) and commits before headers/body leave the server.
    - `require_librarian` hashes the `session_id` cookie with SHA-256, looks up the unexpired session + `User`, and verifies `role == 'librarian'` (or returns `401` / `403`).
    - `get_clock()` provides aware UTC `now` and local `today` in `APP_TIMEZONE` (`Asia/Kolkata`).
 5. **Thin route (`backend/app/api/loans.py`):** `return_loan_route` validates `LoanActionNoteRequest` and delegates to `loans_service.return_loan(db, actor, now, today, 42, note=...)`.

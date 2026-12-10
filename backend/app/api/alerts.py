@@ -15,7 +15,7 @@ router = APIRouter(tags=["alerts"])
 @router.get("/api/alerts", response_model=AlertListOut)
 def list_alerts_route(
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> AlertListOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -25,7 +25,7 @@ def list_alerts_route(
 @router.get("/api/alerts/count", response_model=AlertCountOut)
 def alert_count_route(
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> AlertCountOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -36,7 +36,7 @@ def alert_count_route(
 def dismiss_alert_route(
     loan_id: int,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> DismissAlertOut:
     now = clock.now()

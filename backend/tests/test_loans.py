@@ -501,3 +501,86 @@ def test_full_lifecycle_overdue_availability_and_notes(
         "returned",
     ]
     assert client.get(f"/api/items/{item_id}").json()["availability"] == "available"
+
+
+def test_issue_refuses_archived_item_and_validation_returns_domain_json(
+    client: TestClient,
+    db_session: Session,
+    fixed_clock: FixedClock,
+) -> None:
+    create_test_user(
+        db_session,
+        email="lib@example.com",
+        name="Kiran",
+        role=UserRole.LIBRARIAN,
+        now=fixed_clock.now(),
+    )
+    member = create_test_user(
+        db_session,
+        email="mem@example.com",
+        name="Sneha",
+        role=UserRole.MEMBER,
+        now=fixed_clock.now(),
+    )
+
+    _login(client, "lib@example.com")
+    item_id = _create_item(client, "ARC-ISSUE-1", "Lens Pre-Archive")
+
+    _login(client, member.email)
+    loan_id = client.post("/api/loans", json={"item_id": item_id}, headers=CSRF).json()["id"]
+
+    # Simulate item marked archived/missing directly on DB row before issue executes
+    tx = db_session.begin_nested() if db_session.in_transaction() else db_session.begin()
+    with tx:
+        item = db_session.get(Item, item_id)
+        assert item is not None
+        item.archived_at = fixed_clock.now()
+        db_session.flush()
+
+    _login(client, "lib@example.com")
+    due = today_local(fixed_clock.now(), get_settings().tz) + timedelta(days=2)
+    refused = client.post(
+        f"/api/loans/{loan_id}/issue",
+        json={"due_date": due.isoformat()},
+        headers=CSRF,
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "ITEM_ARCHIVED"
+
+    # Malformed 422 payload uses DomainError shape {code, message}
+    bad_req = client.post(
+        f"/api/loans/{loan_id}/issue",
+        json={"due_date": "not-a-date"},
+        headers=CSRF,
+    )
+    assert bad_req.status_code == 422
+    assert bad_req.json()["code"] == "VALIDATION_ERROR"
+    assert "due_date" in bad_req.json()["message"]
+
+
+def test_all_db_dependencies_use_function_scope() -> None:
+    from fastapi.routing import APIRoute
+
+    from app.db import get_db
+    from app.main import app
+
+    api_routes: list[APIRoute] = []
+    route_stack = list(app.routes)
+    while route_stack:
+        route = route_stack.pop()
+        if isinstance(route, APIRoute):
+            api_routes.append(route)
+        original_router = getattr(route, "original_router", None)
+        if original_router is not None:
+            route_stack.extend(original_router.routes)
+
+    checked = 0
+    for route in api_routes:
+        stack = list(route.dependant.dependencies)
+        while stack:
+            dep = stack.pop()
+            if dep.call is get_db:
+                checked += 1
+                assert dep.scope == "function", f"{route.path} get_db must use scope='function'"
+            stack.extend(dep.dependencies)
+    assert checked > 0

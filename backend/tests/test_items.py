@@ -299,3 +299,40 @@ def test_catalogue_search_escapes_wildcards_and_filters_availability(
     missing_only = client.get("/api/items?availability=missing").json()
     assert missing_only["total"] == 1
     assert missing_only["rows"][0]["code"] == "DRONE-01"
+
+
+def test_update_item_duplicate_code_returns_409(
+    client: TestClient,
+    db_session: Session,
+    fixed_clock: FixedClock,
+) -> None:
+    create_test_user(
+        db_session,
+        email="kiran@example.com",
+        name="Kiran",
+        role=UserRole.LIBRARIAN,
+        now=fixed_clock.now(),
+    )
+    _login(client, "kiran@example.com")
+
+    first = client.post(
+        "/api/items",
+        json={"code": "CAM-10", "title": "Sony A7", "category": "Cameras"},
+        headers=CSRF,
+    )
+    second = client.post(
+        "/api/items",
+        json={"code": "CAM-11", "title": "Canon R6", "category": "Cameras"},
+        headers=CSRF,
+    )
+    assert first.status_code == 201 and second.status_code == 201
+    second_id = second.json()["id"]
+
+    conflict = client.patch(
+        f"/api/items/{second_id}",
+        json={"code": "cam-10"},
+        headers=CSRF,
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "ITEM_CODE_EXISTS"
+    assert "CAM-10" in conflict.json()["message"]

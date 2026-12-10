@@ -14,7 +14,7 @@ router = APIRouter(tags=["users"])
 def list_users_route(
     role: UserRole | None = None,
     _actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> list[UserOut]:
     stmt = select(User).order_by(User.name.asc(), User.id.asc())
     if role is not None:

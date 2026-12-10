@@ -119,6 +119,9 @@ def test_bulk_return_savepoints_mixed_batch_duplicates_and_limits(
     assert body["succeeded_count"] == 2
     assert body["failed_count"] == 3
 
+    # Verify caller order is preserved even when IDs are supplied in descending order
+    assert [r["loan_id"] for r in body["results"]] == [l_iss1, l_iss2, l_ret, l_req, unknown_id]
+
     by_id = {row["loan_id"]: row for row in body["results"]}
     assert by_id[l_iss1]["ok"] is True
     assert by_id[l_iss2]["ok"] is True

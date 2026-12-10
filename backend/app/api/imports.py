@@ -15,7 +15,7 @@ router = APIRouter(tags=["items"])
 def import_items_route(
     file: UploadFile = File(...),
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemImportReportOut:
     raw_bytes = file.file.read()

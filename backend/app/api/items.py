@@ -30,7 +30,7 @@ def list_items_route(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemListOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -51,7 +51,7 @@ def list_items_route(
 def create_item_route(
     body: ItemCreate,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemSummaryOut:
     return items_service.create_item(
@@ -68,7 +68,7 @@ def create_item_route(
 def get_item_route(
     item_id: int,
     actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     today = today_local(clock.now(), get_settings().tz)
@@ -80,7 +80,7 @@ def update_item_route(
     item_id: int,
     body: ItemUpdate,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     now = clock.now()
@@ -101,7 +101,7 @@ def update_item_route(
 def archive_item_route(
     item_id: int,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     now = clock.now()
@@ -113,7 +113,7 @@ def archive_item_route(
 def restore_item_route(
     item_id: int,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     now = clock.now()
@@ -126,7 +126,7 @@ def mark_item_found_route(
     item_id: int,
     body: LoanActionNoteRequest | None = None,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     now = clock.now()
@@ -146,7 +146,7 @@ def set_custodians_route(
     item_id: int,
     body: SetCustodiansRequest,
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemDetailOut:
     now = clock.now()
@@ -167,7 +167,7 @@ def my_custodian_items_route(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     actor: User = Depends(require_librarian),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     clock: Clock = Depends(get_clock),
 ) -> ItemListOut:
     today = today_local(clock.now(), get_settings().tz)
