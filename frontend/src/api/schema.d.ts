@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard Route */
+        get: operations["get_dashboard_route_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/healthz": {
         parameters: {
             query?: never;
@@ -458,6 +475,27 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** CustodianBreakdownRowOut */
+        CustodianBreakdownRowOut: {
+            /** Cancelled */
+            cancelled: number;
+            /** Issued */
+            issued: number;
+            /** Librarian Id */
+            librarian_id: number | null;
+            /** Librarian Name */
+            librarian_name: string;
+            /** Lost */
+            lost: number;
+            /** Overdue */
+            overdue: number;
+            /** Requested */
+            requested: number;
+            /** Returned */
+            returned: number;
+            /** Total */
+            total: number;
+        };
         /** CustodianOut */
         CustodianOut: {
             /** Email */
@@ -466,6 +504,25 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** DashboardOut */
+        DashboardOut: {
+            /** Archived Items */
+            archived_items: number;
+            /** Custodian Breakdown */
+            custodian_breakdown?: components["schemas"]["CustodianBreakdownRowOut"][] | null;
+            /** Items Out */
+            items_out: number;
+            /** Items Overdue */
+            items_overdue: number;
+            /** Returned This Week */
+            returned_this_week: number;
+            /** Returns By Week */
+            returns_by_week?: components["schemas"]["WeeklyReturnPointOut"][] | null;
+            /** Status Breakdown */
+            status_breakdown: components["schemas"]["StatusCountOut"][];
+            /** Total Items */
+            total_items: number;
         };
         /**
          * EffectiveLoanStatus
@@ -753,6 +810,12 @@ export interface components {
          * @enum {string}
          */
         SortDir: "asc" | "desc";
+        /** StatusCountOut */
+        StatusCountOut: {
+            /** Count */
+            count: number;
+            status: components["schemas"]["EffectiveLoanStatus"];
+        };
         /** UserOut */
         UserOut: {
             /** Email */
@@ -780,6 +843,16 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WeeklyReturnPointOut */
+        WeeklyReturnPointOut: {
+            /** Returned Count */
+            returned_count: number;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
     };
     responses: never;
@@ -874,6 +947,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_route_api_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session_id?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
                 };
             };
             /** @description Validation Error */

@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.auth import router as auth_router
+from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
 from app.api.imports import router as imports_router
 from app.api.items import router as items_router
@@ -53,6 +54,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(dashboard_router)
     app.include_router(imports_router)
     app.include_router(items_router)
     app.include_router(loans_router)

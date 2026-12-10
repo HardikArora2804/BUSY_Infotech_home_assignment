@@ -173,6 +173,66 @@
         "title": "CreateLoanRequest",
         "type": "object"
       },
+      "CustodianBreakdownRowOut": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "issued": {
+            "title": "Issued",
+            "type": "integer"
+          },
+          "librarian_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Librarian Id"
+          },
+          "librarian_name": {
+            "title": "Librarian Name",
+            "type": "string"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "librarian_id",
+          "librarian_name",
+          "requested",
+          "issued",
+          "overdue",
+          "returned",
+          "lost",
+          "cancelled",
+          "total"
+        ],
+        "title": "CustodianBreakdownRowOut",
+        "type": "object"
+      },
       "CustodianOut": {
         "properties": {
           "email": {
@@ -194,6 +254,75 @@
           "email"
         ],
         "title": "CustodianOut",
+        "type": "object"
+      },
+      "DashboardOut": {
+        "properties": {
+          "archived_items": {
+            "title": "Archived Items",
+            "type": "integer"
+          },
+          "custodian_breakdown": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CustodianBreakdownRowOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custodian Breakdown"
+          },
+          "items_out": {
+            "title": "Items Out",
+            "type": "integer"
+          },
+          "items_overdue": {
+            "title": "Items Overdue",
+            "type": "integer"
+          },
+          "returned_this_week": {
+            "title": "Returned This Week",
+            "type": "integer"
+          },
+          "returns_by_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WeeklyReturnPointOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returns By Week"
+          },
+          "status_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/StatusCountOut"
+            },
+            "title": "Status Breakdown",
+            "type": "array"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items_out",
+          "items_overdue",
+          "returned_this_week",
+          "total_items",
+          "archived_items",
+          "status_breakdown"
+        ],
+        "title": "DashboardOut",
         "type": "object"
       },
       "EffectiveLoanStatus": {
@@ -1072,6 +1201,23 @@
         "title": "SortDir",
         "type": "string"
       },
+      "StatusCountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EffectiveLoanStatus"
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "StatusCountOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -1145,6 +1291,25 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeeklyReturnPointOut": {
+        "properties": {
+          "returned_count": {
+            "title": "Returned Count",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "returned_count"
+        ],
+        "title": "WeeklyReturnPointOut",
         "type": "object"
       }
     }
@@ -1295,6 +1460,55 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "operationId": "get_dashboard_route_api_dashboard_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dashboard Route",
+        "tags": [
+          "dashboard"
         ]
       }
     },
