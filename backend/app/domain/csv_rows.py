@@ -10,6 +10,14 @@ from app.schemas.items import ItemCreate
 MAX_IMPORT_BYTES = 1_048_576  # 1 MB
 MAX_IMPORT_ROWS = 5_000
 REQUIRED_COLUMNS = ("code", "title", "category")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_csv_text(value: str) -> str:
+    """Neutralize spreadsheet formula injection on text cells without altering numbers."""
+    if value and value[0] in FORMULA_PREFIXES:
+        return f"'{value}"
+    return value
 
 
 @dataclass(frozen=True)

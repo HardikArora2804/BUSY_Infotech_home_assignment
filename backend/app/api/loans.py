@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.auth.deps import current_user, require_librarian
@@ -10,6 +10,8 @@ from app.errors import DomainError
 from app.models import User, UserRole
 from app.schemas.loans import (
     AddNoteRequest,
+    BulkReturnReportOut,
+    BulkReturnRequest,
     CreateLoanRequest,
     IssueLoanRequest,
     LoanActionNoteRequest,
@@ -21,6 +23,40 @@ from app.schemas.loans import (
 from app.services import loans as loans_service
 
 router = APIRouter(tags=["loans"])
+
+
+@router.get("/api/loans/export.csv")
+def export_loans_csv_route(
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> Response:
+    today = today_local(clock.now(), get_settings().tz)
+    csv_text = loans_service.export_issued_loans_csv(db, actor, today)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="loans-out.csv"'},
+    )
+
+
+@router.post("/api/loans/bulk-return", response_model=BulkReturnReportOut)
+def bulk_return_route(
+    body: BulkReturnRequest,
+    actor: User = Depends(require_librarian),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> BulkReturnReportOut:
+    now = clock.now()
+    today = today_local(now, get_settings().tz)
+    return loans_service.bulk_return_loans(
+        db,
+        actor,
+        now,
+        today,
+        loan_ids=body.loan_ids,
+        note=body.note,
+    )
 
 
 @router.get("/api/loans", response_model=LoanListOut)

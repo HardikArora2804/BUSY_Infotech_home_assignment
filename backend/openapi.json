@@ -42,6 +42,89 @@
         "title": "Body_import_items_route_api_items_import_post",
         "type": "object"
       },
+      "BulkReturnItemOut": {
+        "properties": {
+          "loan_id": {
+            "title": "Loan Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loan_id",
+          "ok",
+          "message"
+        ],
+        "title": "BulkReturnItemOut",
+        "type": "object"
+      },
+      "BulkReturnReportOut": {
+        "properties": {
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BulkReturnItemOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "succeeded_count": {
+            "title": "Succeeded Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "succeeded_count",
+          "failed_count",
+          "results"
+        ],
+        "title": "BulkReturnReportOut",
+        "type": "object"
+      },
+      "BulkReturnRequest": {
+        "properties": {
+          "loan_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Loan Ids",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "loan_ids"
+        ],
+        "title": "BulkReturnRequest",
+        "type": "object"
+      },
       "CreateLoanRequest": {
         "properties": {
           "borrower_id": {
@@ -2135,6 +2218,112 @@
           }
         },
         "summary": "Create Loan Route",
+        "tags": [
+          "loans"
+        ]
+      }
+    },
+    "/api/loans/bulk-return": {
+      "post": {
+        "operationId": "bulk_return_route_api_loans_bulk_return_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkReturnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkReturnReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Return Route",
+        "tags": [
+          "loans"
+        ]
+      }
+    },
+    "/api/loans/export.csv": {
+      "get": {
+        "operationId": "export_loans_csv_route_api_loans_export_csv_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Loans Csv Route",
         "tags": [
           "loans"
         ]

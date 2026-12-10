@@ -122,3 +122,26 @@ class LoanListOut(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class BulkReturnRequest(BaseModel):
+    loan_ids: list[int] = Field(min_length=1)
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("note")
+    @classmethod
+    def _clean_note(cls, value: str | None) -> str | None:
+        return _clean_optional_note(value)
+
+
+class BulkReturnItemOut(BaseModel):
+    loan_id: int
+    ok: bool
+    message: str
+
+
+class BulkReturnReportOut(BaseModel):
+    total: int
+    succeeded_count: int
+    failed_count: int
+    results: list[BulkReturnItemOut]

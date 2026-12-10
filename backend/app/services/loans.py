@@ -1,9 +1,12 @@
+import csv
+import io
 from datetime import date, datetime
 
 from sqlalchemy import ColumnElement, and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.domain.csv_rows import sanitize_csv_text
 from app.domain.loan_rules import (
     EffectiveLoanStatus,
     LoanAction,
@@ -17,6 +20,8 @@ from app.errors import DomainError
 from app.models import Item, Loan, LoanEvent, User, UserRole
 from app.schemas.items import ItemDetailOut
 from app.schemas.loans import (
+    BulkReturnItemOut,
+    BulkReturnReportOut,
     LoanBorrowerOut,
     LoanDetailOut,
     LoanEventOut,
@@ -618,3 +623,97 @@ def list_loans(
         page=page,
         page_size=page_size,
     )
+
+
+MAX_BULK_RETURN_IDS = 200
+
+
+def bulk_return_loans(
+    db: Session,
+    actor: User,
+    now: datetime,
+    today: date,
+    *,
+    loan_ids: list[int],
+    note: str | None = None,
+) -> BulkReturnReportOut:
+    if actor.role != UserRole.LIBRARIAN:
+        raise DomainError("FORBIDDEN", "Only librarians can bulk return loans.", http_status=403)
+
+    deduped_ids = list(dict.fromkeys(loan_ids))
+    if not deduped_ids:
+        raise DomainError(
+            "VALIDATION_ERROR",
+            "Select at least one loan to return.",
+            http_status=422,
+        )
+    if len(deduped_ids) > MAX_BULK_RETURN_IDS:
+        raise DomainError(
+            "TOO_MANY_LOANS",
+            f"Bulk return supports at most {MAX_BULK_RETURN_IDS} loans at once.",
+            http_status=422,
+        )
+
+    results: list[BulkReturnItemOut] = []
+    succeeded = 0
+    for loan_id in deduped_ids:
+        try:
+            with db.begin_nested():
+                return_loan(db, actor, now, today, loan_id, note=note)
+            succeeded += 1
+            results.append(BulkReturnItemOut(loan_id=loan_id, ok=True, message="Returned."))
+        except DomainError as exc:
+            msg = "not found" if exc.code == "LOAN_NOT_FOUND" else exc.message
+            results.append(BulkReturnItemOut(loan_id=loan_id, ok=False, message=msg))
+
+    return BulkReturnReportOut(
+        total=len(results),
+        succeeded_count=succeeded,
+        failed_count=len(results) - succeeded,
+        results=results,
+    )
+
+
+def export_issued_loans_csv(db: Session, actor: User, today: date) -> str:
+    if actor.role != UserRole.LIBRARIAN:
+        raise DomainError("FORBIDDEN", "Only librarians can export loans.", http_status=403)
+
+    rows = db.execute(
+        select(Loan, Item, User)
+        .join(Item, Item.id == Loan.item_id)
+        .join(User, User.id == Loan.borrower_id)
+        .where(Loan.status == LoanStatus.ISSUED.value)
+        .order_by(Loan.due_date.asc().nulls_last(), Loan.id.asc())
+    ).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(
+        [
+            "loan_id",
+            "item_code",
+            "item_title",
+            "category",
+            "borrower_name",
+            "borrower_email",
+            "status",
+            "issued_at",
+            "due_date",
+        ]
+    )
+    for loan, item, borrower in rows:
+        eff = compute_effective_status(LoanStatus(loan.status), loan.due_date, today).value
+        writer.writerow(
+            [
+                loan.id,
+                sanitize_csv_text(item.code),
+                sanitize_csv_text(item.title),
+                sanitize_csv_text(item.category),
+                sanitize_csv_text(borrower.name),
+                sanitize_csv_text(borrower.email),
+                sanitize_csv_text(eff),
+                loan.issued_at.isoformat() if loan.issued_at else "",
+                loan.due_date.isoformat() if loan.due_date else "",
+            ]
+        )
+    return buf.getvalue()
